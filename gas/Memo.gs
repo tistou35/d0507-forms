@@ -102,7 +102,7 @@ function memoPdf_(body) {
     para('', { after: 4 });
   }
 
-  (m.body || []).forEach(function (p, k) { para((k + 1) + '.  ' + p, { after: 8, line: 1.15 }); });
+  (m.body || []).forEach(function (p, k) { para((r.plainBody ? '' : (k + 1) + '.  ') + p, { after: 8, line: 1.15 }); });
   if (r.validity) para(r.validity, { bold: true, after: 6 });
   if (r.note) para(r.note, { italic: true, size: 9.5, after: 14 });
 

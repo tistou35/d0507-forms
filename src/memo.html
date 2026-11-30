@@ -46,7 +46,7 @@ table.ml tr:last-child td{border-bottom:0}
 .letter table.hd td{padding:4px 8px;border:1px solid #bbb;vertical-align:top}
 .letter table.hd td.k{width:22%;font-weight:600;background:#f4f4f4}
 .letter .retro{border:2px solid #b45309;background:#fff7ed;padding:8px 12px;margin:8px 0 12px;font-size:12.5px}
-.letter ol{padding-left:20px} .letter li{margin-bottom:8px}
+.letter ol{padding-left:20px} .letter li{margin-bottom:8px} .letter .plain p{margin-bottom:8px}
 .letter .val{margin:12px 0;font-size:13px}
 .letter .note{font-style:italic;font-size:12.5px;margin-top:8px}
 .letter .sig{margin-top:24px}
@@ -255,7 +255,8 @@ function renderOf(type, f, sup){
     reference:[f.flightId?'Flight ID '+f.flightId:'', v.evalForm||'', f.refText||'', sup&&sup.number?'Supersedes '+sup.number:''].filter(Boolean).join(' · '),
     retro: cfg.backdate && f.effectiveFrom ? fill(cfg.backdate.statement, v) : '',
     validity: f.effectiveFrom ? ((f.effectiveFrom<bkkToday()?'Effective retrospectively from: ':'Effective from: ')+long(f.effectiveFrom)+(f.expiresOn?'   ·   Valid until: '+long(f.expiresOn):'')) : '',
-    note: cfg.fixedNote ? 'Note: '+cfg.fixedNote : '' };
+    note: cfg.fixedNote ? 'Note: '+cfg.fixedNote : '',
+    plainBody: cfg.numbered===false };
 }
 /* ── หนังสือเวียน — ผู้ต้องรับทราบ ─────────────────────────
    เลือกเป็นกลุ่มตามบทบาท แล้วเพิ่ม/ตัดรายคนได้ · ผู้ลงนามทั้งสองไม่ต้องรับทราบซ้ำ
@@ -712,7 +713,8 @@ function letterHtml(m){
       ${r.circ?`<tr><td class="k">Circulation</td><td>${esc(r.circ)}</td></tr>`:''}
     </table>
     ${retro?`<div class="retro">${esc(r.retro)}</div>`:''}
-    <ol>${(m.body||[]).map(x=>`<li style="white-space:pre-line">${esc(x)}</li>`).join('')}</ol>
+    ${r.plainBody?`<div class="plain">${(m.body||[]).map(x=>`<p style="white-space:pre-line">${esc(x)}</p>`).join('')}</div>`
+                 :`<ol>${(m.body||[]).map(x=>`<li style="white-space:pre-line">${esc(x)}</li>`).join('')}</ol>`}
     ${r.validity?`<div class="val"><b>${esc(r.validity)}</b></div>`:''}
     ${r.note?`<div class="note">${esc(r.note)}</div>`:''}
     <div class="sig">${psig && m.proposerSig ? `<img src="${esc(m.proposerSig)}" alt="">` : '<div style="height:64px"></div>'}
@@ -879,7 +881,7 @@ function aeroText(m){
   return [ m.number+' — '+(m.subject||''),
     'Date of issue: '+long(issueDate(m))+'  ·  From: '+[S.proposer&&S.proposer.title,S.proposer&&S.proposer.name].filter(Boolean).join(' — ')
       +'  ·  '+(en.action||'Endorsed')+' by: '+[S.endorser&&S.endorser.title,S.endorser&&S.endorser.name].filter(Boolean).join(' — '),
-    '', ...(m.body||[]).map((p,i)=>(i+1)+'. '+p+'\n'),
+    '', ...(m.body||[]).map((p,i)=>(r.plainBody?'':(i+1)+'. ')+p+'\n'),
     r.validity||'', en.text?'Instruction: '+en.text:'', '',
     'The signed memorandum is attached as PDF. Please read it and acknowledge on AeroFBO.' ].join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }
