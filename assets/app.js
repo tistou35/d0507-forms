@@ -130,14 +130,36 @@
        synchronizeTabs: false (01 DEC 2026) — เดิม true ทุกแท็บส่งงานผ่านแท็บหลักแท็บเดียว
        Safari พักแท็บเบื้องหลัง แท็บหลักถูกพักแล้วแท็บที่เปิดอยู่รอการอ่านข้อมูลไม่จบ
        (ปิดแท็บอื่นแล้วหาย) ตอนนี้แท็บแรกเก็บข้อมูลในเครื่อง แท็บอื่นทำงานเองแบบออนไลน์ ไม่รอกัน */
+    /* Safari ของผู้ควบคุมเอกสาร 02 DEC 2026: การอ่านชุดแรกหลังเปิดหน้า (profile · admins · roleForms · registry)
+       ค้างไม่จบ ทั้งที่เครือข่าย ใบผ่าน และ IndexedDB ปกติ และอ่านครั้งหลังจากตัวเดียวกันได้ใน 0.2 วินาที
+       Chrome incognito (ไม่มีข้อมูลเก่า) ไม่เป็น — ค้างตอนตัวเชื่อมต่อหลักเริ่มทำงานกับที่เก็บข้อมูลเก่าในเครื่อง
+       ถ้าการอ่านโปรไฟล์ตอนเปิดหน้าค้างเกิน 8 วินาที จำไว้ 7 วันว่าเบราว์เซอร์นี้ไม่ใช้ที่เก็บในเครื่อง
+       แล้วโหลดหน้าใหม่ให้หนึ่งครั้ง — ไม่ลบที่เก็บ (ใบที่กรอกตอนออฟไลน์และยังไม่ได้ส่งอยู่ในนั้น)
+       ระหว่าง 7 วันหน้าทำงานแบบออนไลน์ ส่งใบตอนไม่มีเน็ตไม่ได้ */
+    const NOPERSIST = 'd0507-nopersist-until';
+    let skip = false;
+    try { skip = Number(localStorage.getItem(NOPERSIST) || 0) > Date.now(); } catch (e) {}
+    A._persistSettled = skip;
+    if (skip && !A._persist) {
+      A._persist = Promise.resolve(); A.offlineReady = false; A.persistSkipped = true;
+      console.info('[offline] ปิดที่เก็บข้อมูลในเครื่องของเบราว์เซอร์นี้ไว้ชั่วคราว (เคยค้าง)');
+    }
     if (!A._persist) {
       A._persist = A.db.enablePersistence({ synchronizeTabs: false })
-        .then(() => { A.offlineReady = true; })
+        .then(() => { A.offlineReady = true; A._persistSettled = true; })
         .catch(e => {
-          A.offlineReady = false;
+          A.offlineReady = false; A._persistSettled = true;
           console.warn('[offline] เก็บข้อมูลในเครื่องไม่ได้ — ต้องมีเน็ตตอนส่ง', e.code || e.message);
         });
     }
+    A.persistHung = function () {
+      if (A.persistSkipped) return false;             // ไม่ได้ใช้ที่เก็บในเครื่องอยู่แล้ว — ค้างด้วยเหตุอื่น
+      try { localStorage.setItem(NOPERSIST, String(Date.now() + 7 * 86400e3)); } catch (e) { return false; }
+      let again = false; try { again = !!sessionStorage.getItem('d0507-nopersist-reloaded'); sessionStorage.setItem('d0507-nopersist-reloaded', '1'); } catch (e) {}
+      console.warn('[offline] อ่านข้อมูลตอนเปิดหน้าค้าง — ปิดที่เก็บข้อมูลในเครื่องไว้ 7 วันแล้วโหลดใหม่');
+      if (!again) { location.reload(); return true; }
+      return false;
+    };
     /* ขั้นที่รอ Firestore — ถ้าขั้นใดค้างเกิน 8 วินาที (พบใน Safari 01 DEC 2026: เข้าสู่ระบบได้
        แต่หน้าไม่เคยวาดชื่อบัญชี เมนูผู้ดูแลค้างให้เห็น และงานของฉันว่าง) ให้เดินต่อ บอกผู้ใช้
        และบันทึกชื่อขั้นไว้ใน console ให้ตามต่อได้ ไม่ปล่อยหน้าค้างเงียบ */
@@ -147,7 +169,9 @@
       /* ขั้นก่อนหน้าค้างแล้ว = Firestore ไม่ตอบ ขั้นถัดไปไม่ต้องรอเต็ม 8 วินาที วาดหน้าให้เร็วที่สุด */
       const ms = (A.stuck && A.stuck.length) ? 1500 : STEP_MS;
       const tm = setTimeout(() => { if (done) return; done = true; A.stuck = (A.stuck || []).concat(name);
-        console.warn('[auth] ค้างที่ขั้น ' + name + ' เกิน ' + STEP_MS / 1000 + ' วินาที — ข้ามไปก่อน'); A.stuckBar(); res(undefined); }, ms);
+        console.warn('[auth] ค้างที่ขั้น ' + name + ' เกิน ' + STEP_MS / 1000 + ' วินาที — ข้ามไปก่อน');
+        if (name === 'profile' && A.persistHung()) return;      // กำลังโหลดใหม่โดยไม่ใช้ที่เก็บในเครื่อง
+        A.stuckBar(); res(undefined); }, ms);
       Promise.resolve(p).then(v => { if (done) return; done = true; clearTimeout(tm); res(v); },
                               e => { if (done) return; done = true; clearTimeout(tm); console.warn('[auth] ' + name, e); res(undefined); });
     });
