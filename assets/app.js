@@ -126,9 +126,12 @@
     /* เขียนตอนไม่มีเน็ตได้ แล้ว Firestore ส่งเองเมื่อสัญญาณกลับมา
        นักบินกรอกใบทดสอบการบินบนเครื่อง กดส่งตอนยังไม่มีสัญญาณ ใบต้องไม่หาย
        ล้มเหลวได้สองทางที่ยอมรับได้: เปิดหลายแท็บ (แท็บแรกได้สิทธิ์) หรือ
-       เบราว์เซอร์ไม่รองรับ — ทั้งสองกรณีระบบยังทำงานปกติเมื่อมีเน็ต */
+       เบราว์เซอร์ไม่รองรับ — ทั้งสองกรณีระบบยังทำงานปกติเมื่อมีเน็ต
+       synchronizeTabs: false (01 DEC 2026) — เดิม true ทุกแท็บส่งงานผ่านแท็บหลักแท็บเดียว
+       Safari พักแท็บเบื้องหลัง แท็บหลักถูกพักแล้วแท็บที่เปิดอยู่รอการอ่านข้อมูลไม่จบ
+       (ปิดแท็บอื่นแล้วหาย) ตอนนี้แท็บแรกเก็บข้อมูลในเครื่อง แท็บอื่นทำงานเองแบบออนไลน์ ไม่รอกัน */
     if (!A._persist) {
-      A._persist = A.db.enablePersistence({ synchronizeTabs: true })
+      A._persist = A.db.enablePersistence({ synchronizeTabs: false })
         .then(() => { A.offlineReady = true; })
         .catch(e => {
           A.offlineReady = false;
@@ -141,8 +144,10 @@
     const STEP_MS = 8000;
     const step = (name, p) => new Promise(res => {
       let done = false;
+      /* ขั้นก่อนหน้าค้างแล้ว = Firestore ไม่ตอบ ขั้นถัดไปไม่ต้องรอเต็ม 8 วินาที วาดหน้าให้เร็วที่สุด */
+      const ms = (A.stuck && A.stuck.length) ? 1500 : STEP_MS;
       const tm = setTimeout(() => { if (done) return; done = true; A.stuck = (A.stuck || []).concat(name);
-        console.warn('[auth] ค้างที่ขั้น ' + name + ' เกิน ' + STEP_MS / 1000 + ' วินาที — ข้ามไปก่อน'); A.stuckBar(); res(undefined); }, STEP_MS);
+        console.warn('[auth] ค้างที่ขั้น ' + name + ' เกิน ' + STEP_MS / 1000 + ' วินาที — ข้ามไปก่อน'); A.stuckBar(); res(undefined); }, ms);
       Promise.resolve(p).then(v => { if (done) return; done = true; clearTimeout(tm); res(v); },
                               e => { if (done) return; done = true; clearTimeout(tm); console.warn('[auth] ' + name, e); res(undefined); });
     });
