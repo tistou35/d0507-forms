@@ -99,7 +99,9 @@
       A.paintFormCount();
       A.queueCount();
       A.notifyWatch();
-      if (A.user && A.profile && A.profile.mustChangePw && A.signInBy === 'password') A.pwDialog(true);
+      /* หน้าต่างตั้งรหัสใหม่ล้มเมื่อไร หน้าต้องเดินต่อได้ — ไม่งั้นหน้าเข้าสู่ระบบค้างทั้งหน้า */
+      try { if (A.user && A.profile && A.profile.mustChangePw && A.signInBy === 'password') A.pwDialog(true); }
+      catch (e) { console.error('[pw] เปิดหน้าต่างตั้งรหัสใหม่ไม่ได้', e); }
       if (onChange) onChange(A.user, A.roles);
     });
   };
@@ -296,9 +298,22 @@
     const L = A.L, esc = A.esc;
     let dlg = document.getElementById('d0507-pw');
     if (dlg) dlg.remove();
-    dlg = document.createElement('dialog'); dlg.id = 'd0507-pw';
+    /* เบราว์เซอร์เก่า (iOS ก่อน 15.4 · WebView รุ่นเก่า) ไม่มี <dialog>.showModal —
+       เดิมเรียกแล้ว error ทั้งตัวจัดการเข้าสู่ระบบหยุด หน้าเข้าสู่ระบบค้างปุ่มกดไม่ได้
+       (เกิดกับผู้ใช้รหัสชั่วคราว 01 DEC 2026) จึงใช้กล่องลอยแทนเมื่อไม่รองรับ */
+    const native = typeof document.createElement('dialog').showModal === 'function';
+    dlg = document.createElement(native ? 'dialog' : 'div'); dlg.id = 'd0507-pw';
     dlg.style.cssText = 'max-width:420px;width:calc(100% - 32px);border:0;border-radius:12px;padding:22px;margin:auto;inset:0;'
       + 'box-shadow:0 20px 60px rgba(0,0,0,.35);background:var(--surface,#fff);color:var(--fg-1,#111)';
+    if (!native) {
+      const veil = document.createElement('div');
+      veil.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:1000;background:rgba(0,0,0,.45);'
+        + 'display:flex;align-items:center;justify-content:center;overflow:auto;padding:16px 0';
+      dlg.style.position = 'relative';
+      dlg.showModal = () => { veil.appendChild(dlg); document.body.appendChild(veil); };
+      dlg.close = () => { veil.remove(); };
+      Object.defineProperty(dlg, 'open', { get: () => !!veil.parentNode });
+    }
     dlg.innerHTML = `<form method="dialog" style="display:flex;flex-direction:column;gap:12px">
       <b style="font-size:16px">${esc(force ? L({ th: 'ตั้งรหัสผ่านใหม่ก่อนใช้งาน', en: 'Set a new password to continue' })
                                      : L({ th: 'เปลี่ยนรหัสผ่าน', en: 'Change password' }))}</b>

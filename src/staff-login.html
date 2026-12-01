@@ -66,7 +66,11 @@ $('g').onclick = async () => { say(''); busy(true);
 $('in').onclick = async () => {
   say(''); busy(true);
   try { await A.loginEmail($('em').value.trim(), $('pw').value); }
-  catch (e) { say(A.authError(e)); busy(false); }
+  catch (e) { say(A.authError(e)); busy(false); return; }
+  /* เข้าสู่ระบบสำเร็จแล้ว — ปกติ initAuth พาไปหน้าถัดไปเอง ถ้าเกิน 8 วินาทียังอยู่หน้านี้
+     (เน็ตช้า หรือมีอะไรล้มระหว่างโหลดโปรไฟล์) พาไปเองและบอกผู้ใช้ ไม่ปล่อยให้หน้าค้าง */
+  say('เข้าสู่ระบบแล้ว กำลังเปิดหน้าถัดไป…', true);
+  setTimeout(() => { location.href = safeNext(); }, 8000);
 };
 
 /* สมัครใหม่ต้องมีชื่อด้วย — โปรไฟล์ที่ไม่มีชื่อจะไปโผล่ในรายชื่อผู้ใช้เป็น "(ยังไม่ตั้งชื่อ)"
