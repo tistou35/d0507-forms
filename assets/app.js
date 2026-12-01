@@ -7,6 +7,67 @@
 (function (g) {
   'use strict';
 
+  /* ── <dialog> สำหรับเบราว์เซอร์เก่า ─────────────────────
+     iOS ก่อน 15.4 และ WebView รุ่นเก่าไม่มี showModal() — เรียกแล้ว error
+     หน้าอนุมัติ · กรอกฟอร์ม · ใบเสร็จ · ตั้งค่าระบบ · ใบที่ส่งเข้ามา · จัดการฟอร์ม
+     และตัวถ่ายรูปบัตรจะกดแล้วไม่มีอะไรเกิดขึ้น (พบจากการเข้าด้วยรหัสชั่วคราว 01 DEC 2026)
+     เติมเฉพาะเมื่อไม่มีของจริง: showModal · show · close (+ event close) · open ·
+     <form method="dialog"> ปิดหน้าต่างแทนการส่งฟอร์มไปโหลดหน้าใหม่ · Esc = cancel */
+  (function dialogPoly() {
+    if (typeof document === 'undefined') return;
+    const probe = document.createElement('dialog');
+    if (typeof probe.showModal === 'function') return;
+    g.__d0507DialogPoly = true;
+    const proto = Object.getPrototypeOf(probe);
+    const st = document.createElement('style');
+    st.textContent = 'dialog:not([open]){display:none}'
+      + 'dialog[open]{display:block;position:fixed;top:50%;left:50%;-webkit-transform:translate(-50%,-50%);transform:translate(-50%,-50%);'
+      + 'margin:0;max-height:calc(100% - 32px);overflow:auto;z-index:1001;box-shadow:0 20px 60px rgba(0,0,0,.35)}'
+      /* ความกว้าง ขอบ และระยะในกล่องปล่อยให้ CSS ของแต่ละหน้ากำหนด (selector เบากว่า dialog[open]) */
+      + 'dialog{background:var(--surface,#fff);color:var(--fg-1,#111);border:0;border-radius:12px}'
+      + '.d0507-backdrop{position:fixed;top:0;left:0;right:0;bottom:0;z-index:1000;background:rgba(0,0,0,.45)}';
+    (document.head || document.documentElement).appendChild(st);
+    const open = [];
+    proto.show = function () { this.setAttribute('open', ''); };
+    proto.showModal = function () {
+      if (this.hasAttribute('open')) return;
+      this.returnValue = '';
+      const b = document.createElement('div'); b.className = 'd0507-backdrop';
+      document.body.appendChild(b); this._d0507bd = b;
+      this.setAttribute('open', ''); open.push(this);
+      const f = this.querySelector('[autofocus],input,select,textarea,button');
+      if (f) try { f.focus(); } catch (e) {}
+    };
+    proto.close = function (rv) {
+      if (!this.hasAttribute('open')) return;
+      this.removeAttribute('open');
+      if (this._d0507bd) { this._d0507bd.remove(); this._d0507bd = null; }
+      const i = open.indexOf(this); if (i >= 0) open.splice(i, 1);
+      if (rv !== undefined) this.returnValue = String(rv);
+      this.dispatchEvent(new Event('close'));
+    };
+    if (!Object.getOwnPropertyDescriptor(proto, 'open')) {
+      Object.defineProperty(proto, 'open', { configurable: true,
+        get() { return this.hasAttribute('open'); },
+        set(v) { if (v) this.setAttribute('open', ''); else this.removeAttribute('open'); } });
+    }
+    let lastBtn = null;
+    document.addEventListener('click', e => { lastBtn = e.target && e.target.closest ? e.target.closest('button,input[type=submit]') : null; }, true);
+    document.addEventListener('submit', e => {
+      const f = e.target;
+      if (!f || !f.getAttribute || String(f.getAttribute('method') || '').toLowerCase() !== 'dialog') return;
+      e.preventDefault();
+      const d = f.closest('dialog');
+      if (d) d.close(lastBtn && f.contains(lastBtn) ? lastBtn.value : undefined);
+    }, true);
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || !open.length) return;
+      const d = open[open.length - 1], ev = new Event('cancel', { cancelable: true });
+      d.dispatchEvent(ev);
+      if (!ev.defaultPrevented) d.close();
+    });
+  })();
+
   const A = {};
   A.esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -301,7 +362,7 @@
     /* เบราว์เซอร์เก่า (iOS ก่อน 15.4 · WebView รุ่นเก่า) ไม่มี <dialog>.showModal —
        เดิมเรียกแล้ว error ทั้งตัวจัดการเข้าสู่ระบบหยุด หน้าเข้าสู่ระบบค้างปุ่มกดไม่ได้
        (เกิดกับผู้ใช้รหัสชั่วคราว 01 DEC 2026) จึงใช้กล่องลอยแทนเมื่อไม่รองรับ */
-    const native = typeof document.createElement('dialog').showModal === 'function';
+    const native = !g.__d0507DialogPoly && typeof document.createElement('dialog').showModal === 'function';
     dlg = document.createElement(native ? 'dialog' : 'div'); dlg.id = 'd0507-pw';
     dlg.style.cssText = 'max-width:420px;width:calc(100% - 32px);border:0;border-radius:12px;padding:22px;margin:auto;inset:0;'
       + 'box-shadow:0 20px 60px rgba(0,0,0,.35);background:var(--surface,#fff);color:var(--fg-1,#111)';
