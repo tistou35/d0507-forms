@@ -106,8 +106,17 @@
      รายชื่ออยู่ที่ config/admins — ยังไม่มีเอกสารนั้น = เจ้าหน้าที่ทุกคนเป็น admin ชั่วคราว
      (ต้องตรงกับ rules ไม่งั้นหน้าจอโชว์ปุ่มที่กดแล้วโดนปฏิเสธ) */
   A.admins = null;
-  A.isAdmin = () => A.isStaff() && (A.admins === null || !A.admins.length
+  A.isAdmin = () => A.isStaff() && !A.adminsErr && (A.admins === null || !A.admins.length
                                     || A.admins.indexOf(A.user.uid) >= 0);
+  /* แถบบอกเมื่อโหลดข้อมูลบัญชีค้าง — ชื่อขั้นอยู่ท้ายข้อความให้แจ้งผู้ดูแลได้ */
+  A.stuckBar = function () {
+    if (typeof document === 'undefined' || !document.body) return;
+    let b = document.getElementById('d0507-stuck');
+    if (!b) { b = document.createElement('div'); b.id = 'd0507-stuck'; b.className = 'stalebar'; document.body.insertBefore(b, document.body.firstChild); }
+    b.innerHTML = '<span>' + A.esc(A.L({ th: 'โหลดข้อมูลบัญชีไม่ครบ — ลองโหลดหน้าใหม่ ถ้ายังเป็นอยู่ให้ปิดแท็บอื่นของระบบนี้ก่อน',
+      en: 'Account data did not finish loading — reload; if it persists, close other tabs of this site first' })) + ' (' + A.esc((A.stuck || []).join(', ')) + ')</span>'
+      + '<button type="button" onclick="location.reload()">' + A.esc(A.L({ th: 'โหลดใหม่', en: 'Reload' })) + '</button>';
+  };
 
   /* ── auth ─────────────────────────────────────────────── */
   A.initAuth = function (cfg, onChange) {
@@ -126,42 +135,54 @@
           console.warn('[offline] เก็บข้อมูลในเครื่องไม่ได้ — ต้องมีเน็ตตอนส่ง', e.code || e.message);
         });
     }
+    /* ขั้นที่รอ Firestore — ถ้าขั้นใดค้างเกิน 8 วินาที (พบใน Safari 01 DEC 2026: เข้าสู่ระบบได้
+       แต่หน้าไม่เคยวาดชื่อบัญชี เมนูผู้ดูแลค้างให้เห็น และงานของฉันว่าง) ให้เดินต่อ บอกผู้ใช้
+       และบันทึกชื่อขั้นไว้ใน console ให้ตามต่อได้ ไม่ปล่อยหน้าค้างเงียบ */
+    const STEP_MS = 8000;
+    const step = (name, p) => new Promise(res => {
+      let done = false;
+      const tm = setTimeout(() => { if (done) return; done = true; A.stuck = (A.stuck || []).concat(name);
+        console.warn('[auth] ค้างที่ขั้น ' + name + ' เกิน ' + STEP_MS / 1000 + ' วินาที — ข้ามไปก่อน'); A.stuckBar(); res(undefined); }, STEP_MS);
+      Promise.resolve(p).then(v => { if (done) return; done = true; clearTimeout(tm); res(v); },
+                              e => { if (done) return; done = true; clearTimeout(tm); console.warn('[auth] ' + name, e); res(undefined); });
+    });
     firebase.auth().onAuthStateChanged(async u => {
       A.user = (u && !u.isAnonymous) ? u : null;
       A.roles = [];
       A.profile = null;
+      A.stuck = [];
       if (A.user) {
-        try {
-          const d = await A.db.collection('users').doc(A.user.uid).get();
-          if (d.exists) {
-            A.profile = d.data();
-            if (Array.isArray(A.profile.roles)) A.roles = A.profile.roles;
-          } else {
-            await A.ensureProfile();
-          }
-        } catch (e) { /* ยังไม่มี users/{uid} หรือ rule ไม่อนุญาต */ }
+        const d = await step('profile', A.db.collection('users').doc(A.user.uid).get());
+        if (d && d.exists) {
+          A.profile = d.data();
+          if (Array.isArray(A.profile.roles)) A.roles = A.profile.roles;
+        } else if (d) {
+          await step('ensureProfile', A.ensureProfile());
+        }
       }
       A.admins = null;
+      A.adminsErr = false;
       A.roleForms = null;
       if (A.user) {
-        try {
-          const d = await A.db.collection('config').doc('admins').get();
-          A.admins = (d.exists && d.data().uids) || [];
-        } catch (e) { A.admins = null; }
-        await A.loadRoleForms();
+        const d = await step('admins', A.db.collection('config').doc('admins').get());
+        if (d) A.admins = (d.exists && d.data().uids) || [];
+        else A.adminsErr = true;          // อ่านรายชื่อผู้ดูแลไม่ได้ ≠ ไม่มีรายชื่อ — ไม่เปิดเมนูผู้ดูแลให้
+        await step('roleForms', A.loadRoleForms());
       }
       A.full = false;
-      if (A.user && A.reg) await A.hydrate();
+      if (A.user && A.reg) await step('registry', A.hydrate());
       /* เข้าด้วยอีเมล + รหัสชั่วคราวที่ผู้ดูแลตั้งให้ → ต้องตั้งรหัสใหม่ก่อนใช้งาน
          เข้าด้วย Google ไม่ต้อง (รหัสชั่วคราวใช้กับการเข้าด้วยอีเมลเท่านั้น) */
       A.signInBy = '';
-      if (A.user) { try { A.signInBy = (await A.user.getIdTokenResult()).signInProvider || ''; } catch (e) {} }
+      if (A.user) { const r = await step('token', A.user.getIdTokenResult()); A.signInBy = (r && r.signInProvider) || ''; }
       A.paintAuth();
       A.paintFormCount();
       A.queueCount();
       A.notifyWatch();
       /* หน้าต่างตั้งรหัสใหม่ล้มเมื่อไร หน้าต้องเดินต่อได้ — ไม่งั้นหน้าเข้าสู่ระบบค้างทั้งหน้า */
-      try { if (A.user && A.profile && A.profile.mustChangePw && A.signInBy === 'password') A.pwDialog(true); }
+      /* ผู้ใช้เลือก Later ได้ — ไม่ถามซ้ำทุกหน้าจนกว่าจะปิดเบราว์เซอร์ (sessionStorage) ธงยังอยู่ เข้าครั้งหน้าถามอีก */
+      let later = false; try { later = !!(A.user && sessionStorage.getItem('d0507-pw-later-' + A.user.uid)); } catch (e) {}
+      try { if (A.user && A.profile && A.profile.mustChangePw && A.signInBy === 'password' && !later) A.pwDialog(true); }
       catch (e) { console.error('[pw] เปิดหน้าต่างตั้งรหัสใหม่ไม่ได้', e); }
       if (onChange) onChange(A.user, A.roles);
     });
@@ -378,18 +399,21 @@
     dlg.innerHTML = `<form method="dialog" style="display:flex;flex-direction:column;gap:12px">
       <b style="font-size:16px">${esc(force ? L({ th: 'ตั้งรหัสผ่านใหม่ก่อนใช้งาน', en: 'Set a new password to continue' })
                                      : L({ th: 'เปลี่ยนรหัสผ่าน', en: 'Change password' }))}</b>
-      ${force ? `<p style="font-size:13.5px;margin:0;color:var(--fg-2)">${esc(L({ th: 'คุณเข้าด้วยรหัสชั่วคราวที่ผู้ดูแลตั้งให้ ตั้งรหัสของคุณเองก่อน', en: 'You signed in with a temporary password set by an administrator. Choose your own password first.' }))}</p>`
+      ${force ? `<p style="font-size:13.5px;margin:0;color:var(--fg-2)">${esc(L({ th: 'คุณเข้าด้วยรหัสชั่วคราวที่ผู้ดูแลตั้งให้ ควรตั้งรหัสของคุณเอง — หรือกด Later แล้วตั้งทีหลังได้ที่ปุ่มรหัสผ่านบนแถบบน', en: 'You signed in with a temporary password set by an administrator. Choose your own password, or press "Later" and change it from the password button in the top bar.' }))}</p>`
               : `<label style="font-size:13px">${esc(L({ th: 'รหัสผ่านเดิม', en: 'Current password' }))}<input id="pwOld" type="password" autocomplete="current-password" style="width:100%;min-height:40px;margin-top:4px"></label>`}
       <label style="font-size:13px">${esc(L({ th: 'รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)', en: 'New password (at least 8 characters)' }))}<input id="pwNew" type="password" autocomplete="new-password" style="width:100%;min-height:40px;margin-top:4px"></label>
       <label style="font-size:13px">${esc(L({ th: 'ยืนยันรหัสผ่านใหม่', en: 'Confirm new password' }))}<input id="pwNew2" type="password" autocomplete="new-password" style="width:100%;min-height:40px;margin-top:4px"></label>
       <p id="pwErr" style="color:var(--red-600);font-size:13px;margin:0" hidden></p>
       <div style="display:flex;gap:8px;justify-content:flex-end">
-        ${force ? `<button type="button" class="big sec" id="pwOut">${esc(L({ th: 'ออกจากระบบ', en: 'Sign out' }))}</button>`
+        ${force ? `<button type="button" class="big sec" id="pwOut">${esc(L({ th: 'ออกจากระบบ', en: 'Sign out' }))}</button>
+                   <button type="button" class="big sec" id="pwLater">Later</button>`
                 : `<button type="button" class="big sec" id="pwCancel">${esc(L({ th: 'ยกเลิก', en: 'Cancel' }))}</button>`}
         <button type="button" class="big pri" id="pwGo">${esc(L({ th: 'บันทึก', en: 'Save' }))}</button></div></form>`;
     document.body.appendChild(dlg);
     const $ = id => document.getElementById(id), err = t => { $('pwErr').hidden = !t; $('pwErr').textContent = t || ''; };
-    if (force) dlg.addEventListener('cancel', e => e.preventDefault());   // กด Esc ปิดไม่ได้
+    const later = () => { try { sessionStorage.setItem('d0507-pw-later-' + firebase.auth().currentUser.uid, '1'); } catch (e) {} dlg.close(); };
+    if (force) dlg.addEventListener('cancel', e => { e.preventDefault(); later(); });   // Esc = Later
+    if ($('pwLater')) $('pwLater').onclick = later;
     if ($('pwOut')) $('pwOut').onclick = () => { dlg.close(); A.logout(); };
     if ($('pwCancel')) $('pwCancel').onclick = () => dlg.close();
     $('pwGo').onclick = async () => {
