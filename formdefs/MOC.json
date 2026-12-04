@@ -320,7 +320,7 @@
        "type": "text",
        "w": "30%",
        "label": {
-        "th": "② มาตรการลดความเสี่ยง",
+        "th": "มาตรการลดความเสี่ยง",
         "en": "Mitigation measure"
        }
       },
@@ -531,6 +531,10 @@
        "tag": {
         "th": "ก่อนมาตรการ",
         "en": "Initial"
+       },
+       "mark": {
+        "th": "①",
+        "en": "①"
        }
       },
       {
@@ -539,8 +543,8 @@
        "colKey": "severity2",
        "level": "level2",
        "head": {
-        "th": "③ หลังมาตรการ — ความเสี่ยงที่เหลือ (residual)",
-        "en": "③ Residual risk — after mitigation"
+        "th": "② หลังมาตรการ — ความเสี่ยงที่เหลือ (residual)",
+        "en": "② Residual risk — after mitigation"
        },
        "pick": {
         "th": "ยังไม่ได้เลือก",
@@ -707,9 +711,22 @@
        "missing": {
         "th": "ยังไม่ได้ประเมินหลังมาตรการ {n} แถว — ทุกอันตรายที่ประเมินก่อนมาตรการแล้ว ต้องประเมินอีกครั้งว่าความเสี่ยงลดลงเหลือระดับใด",
         "en": "{n} row(s) not yet reassessed after mitigation — every hazard assessed initially must be reassessed for its residual risk."
+       },
+       "mark": {
+        "th": "②",
+        "en": "②"
+       },
+       "worse": {
+        "th": "ระดับหลังมาตรการสูงกว่าก่อนมาตรการ — ตรวจว่ากดถูกชุด (① ก่อน · ② หลัง)",
+        "en": "Residual risk is higher than initial — check that the right set (① initial · ② residual) was clicked."
        }
       }
-     ]
+     ],
+     "riskOne": true,
+     "riskHead": {
+      "th": "ความเสี่ยง — ① ก่อนมาตรการ · ② หลังมาตรการ (กดเลือกชุดเหนือตาราง แล้วกดช่องสี)",
+      "en": "Risk — ① initial · ② residual (pick the set above the grid, then click a colour)"
+     }
     },
     {
      "k": "overallRisk",
@@ -761,8 +778,8 @@
     }
    ],
    "desc": {
-    "th": "ประเมินสองครั้งในแต่ละแถว — (1) ก่อนมาตรการ กดช่องสีตามโอกาสเกิดและความรุนแรงของอันตรายที่ระบุ (2) เขียนมาตรการลดความเสี่ยง (3) หลังมาตรการ กดช่องสีอีกครั้งว่าเมื่อทำตามมาตรการแล้วความเสี่ยงเหลือระดับใด · แถวคือโอกาสเกิด 1 แทบเป็นไปไม่ได้ → 5 บ่อยครั้ง · คอลัมน์คือความรุนแรง A เล็กน้อยมาก → E หายนะ · ตาม Risk Tolerability Matrix ใน OMM (แดง = ยอมรับไม่ได้ · เหลือง = ต้องมีมาตรการ · เขียว = ยอมรับได้)",
-    "en": "Assess each row twice — (1) initial: click a colour for the likelihood and severity of the hazard as identified; (2) write the mitigation; (3) residual: click again for the risk that remains once the mitigation is in place. Rows are likelihood 1 extremely improbable → 5 frequent; columns are severity A negligible → E catastrophic. Per the OMM Risk Tolerability Matrix."
+    "th": "ประเมินสองครั้งในแต่ละแถวบนตารางสีเดียวกัน — ① ก่อนมาตรการ: กดช่องสีตามโอกาสเกิดและความรุนแรงของอันตรายที่ระบุ แล้วเขียนมาตรการลดความเสี่ยง · ② หลังมาตรการ: ระบบสลับให้เอง กดช่องสีอีกครั้งว่าเมื่อทำตามมาตรการแล้วความเสี่ยงเหลือระดับใด (กรอบทึบ ① · กรอบประ ②) · แถวคือโอกาสเกิด 1 แทบเป็นไปไม่ได้ → 5 บ่อยครั้ง · คอลัมน์คือความรุนแรง A เล็กน้อยมาก → E หายนะ · ตาม Risk Tolerability Matrix ใน OMM (แดง = ยอมรับไม่ได้ · เหลือง = ต้องมีมาตรการ · เขียว = ยอมรับได้)",
+    "en": "Assess each row twice on the same grid — ① initial: click the likelihood × severity of the hazard as identified, then write the mitigation; ② residual: the grid switches automatically — click the risk that remains once the mitigation is in place (solid frame ①, dashed frame ②). Rows are likelihood 1 → 5; columns are severity A → E. Per the OMM Risk Tolerability Matrix."
    }
   },
   {

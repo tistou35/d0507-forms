@@ -927,8 +927,15 @@
         const rkOf = k => rks.find(r => [r.rowKey, r.colKey, r.level].indexOf(k) >= 0) || null;
         const rkFirst = r => cols.map(c => c.k).find(k => [r.rowKey, r.colKey, r.level].indexOf(k) >= 0);
         const vcols = cols.filter(c => hidden.indexOf(c.k) < 0);
+        /* riskOne — ทุกชุดใช้ตารางสีตารางเดียวในแถว (MOC Rev 01) กรอบของแต่ละชุดคนละแบบ
+           มีเลข ①② ในช่องด้วย เพราะพื้นช่องเป็นสีอยู่แล้ว สีกรอบอย่างเดียวกลืนและคนตาบอดสีอ่านไม่ได้
+           ปุ่มเหนือตารางบอกว่ากำลังกดชุดไหน ค่ายังเก็บแยกชุดละสามคอลัมน์เหมือนเดิม กระดาษไม่ต้องเปลี่ยน */
+        const one = !!f.riskOne && rks.length > 1;
         const head = vcols.map(c => {
           const rk = rkOf(c.k);
+          if (one && rk && rk !== rks[0]) return '';
+          if (one && rk && c.k === rkFirst(rk))
+            return `<th colspan="3" class="fk-trk-h">${esc(L(f.riskHead, this.lang) || L(rk.head, this.lang) || '')}</th>`;
           if (rk && c.k === rkFirst(rk))
             return `<th colspan="3" class="fk-trk-h">${esc(L(rk.head, this.lang) || '')}</th>`;
           if (rk) return '';
@@ -969,8 +976,57 @@
           }
           return `<td colspan="3" class="fk-trk-td">${g}</div></td>`;
         };
+        this._rkMode = this._rkMode || {};
+        const zoneRank = (rk, row) => Object.keys(rk.zones || {}).indexOf(rkZone(rk, row[rk.rowKey], row[rk.colKey]));
+        const rkOneCell = (row, ri) => {
+          const key = f.k + ':' + ri;
+          let mode = this._rkMode[key];
+          if (mode == null) mode = rks.findIndex(r => !row[r.level]);
+          if (mode < 0 || mode >= rks.length) mode = 0;
+          const base = rks[0];
+          let g = `<div class="fk-trk fk-trk1">`;
+          if (!ro) g += `<div class="fk-trk-mode" role="group">` + rks.map((r, i) =>
+            `<button type="button" class="fb sm mk${i}${i === mode ? ' on' : ''}" data-rkmode="${esc(f.k)}" data-tr="${ri}"
+              data-rki="${i}" aria-pressed="${i === mode}">${esc(L(r.mark, this.lang) || String(i + 1))} ${esc(L(r.tag, this.lang) || '')}</button>`).join('') + `</div>`;
+          g += `<table><thead><tr><th></th>`
+            + (base.cols || []).map(c => `<th title="${esc(L(c.n, this.lang) || '')}">${esc(c.v)}</th>`).join('')
+            + `</tr></thead><tbody>`;
+          const act = rks[mode], ai = riskSets(f).indexOf(act);
+          (base.rows || []).forEach(r => {
+            g += `<tr><th title="${esc(L(r.n, this.lang) || '')}">${esc(r.v)}</th>`;
+            (base.cols || []).forEach(c => {
+              const z = rkZone(base, r.v, c.v), zn = (base.zones || {})[z] || {};
+              const hits = rks.map((x, i) => (String(row[x.rowKey]) === String(r.v) && String(row[x.colKey]) === String(c.v)) ? i : -1)
+                .filter(i => i >= 0);
+              const marks = hits.map(i => `<i class="mk${i}">${esc(L(rks[i].mark, this.lang) || String(i + 1))}</i>`).join('');
+              g += `<td><button type="button" class="rm z-${esc(zn.cls || z)}${hits.map(i => ' on' + i).join('')}"
+                data-trk="${esc(f.k)}" data-rki="${ai}" data-tr="${ri}" data-r="${esc(r.v)}" data-c="${esc(c.v)}"
+                title="${esc(r.v + c.v + ' · ' + (L(r.n, this.lang) || '') + ' × ' + (L(c.n, this.lang) || '') + ' · ' + (L(zn.n, this.lang) || ''))}"
+                aria-label="${esc((L(act.tag, this.lang) || '') + ' ' + r.v + c.v)}" aria-pressed="${hits.indexOf(mode) >= 0}"${ro ? ' disabled' : ''}>${marks}</button></td>`;
+            });
+            g += '</tr>';
+          });
+          g += `</tbody></table>`;
+          /* ผลเป็นข้อความ — ① 4C ยอมรับไม่ได้ → ② 2C ยอมรับได้ ใบที่พิมพ์ไม่มีสี ต้องอ่านได้จากข้อความ */
+          const parts = rks.map((r, i) => {
+            const z = rkZone(r, row[r.rowKey], row[r.colKey]), zn = (r.zones || {})[z];
+            const m = L(r.mark, this.lang) || String(i + 1);
+            if (!zn) return `<span class="fk-trk-out none">${esc(m)} ${esc(L(r.pick, this.lang) || '')}</span>`;
+            return `<span class="fk-trk-out z-${esc(zn.cls || z)}"><b>${esc(m)} ${esc(String(row[r.rowKey]) + row[r.colKey])}</b> ${esc(L(zn.n, this.lang))}</span>`;
+          });
+          g += `<p class="fk-trk-pair">${parts.join(' <span class="ar">→</span> ')}</p>`;
+          /* หลังมาตรการสูงกว่าก่อน — เป็นไปได้น้อยมาก น่าจะกดผิดชุด เตือนแต่ไม่ห้ามส่ง */
+          for (let i = 1; i < rks.length; i++) {
+            const a = zoneRank(rks[i - 1], row), b = zoneRank(rks[i], row);
+            if (a >= 0 && b > a && rks[i].worse)
+              g += `<p class="fk-soft">${esc(L(rks[i].worse, this.lang))}</p>`;
+          }
+          return `<td colspan="3" class="fk-trk-td">${g}</div></td>`;
+        };
         const body_ = rows.map((row, ri) => `<tr>${vcols.map(c => {
           const rk = rkOf(c.k);
+          if (one && rk && rk !== rks[0]) return '';
+          if (one && rk && c.k === rkFirst(rk)) return rkOneCell(row, ri);
           if (rk && c.k === rkFirst(rk)) return rkCell(rk, riskSets(f).indexOf(rk), row, ri);
           if (rk) return '';
           const cv = row[c.k] == null ? '' : row[c.k];
@@ -1007,7 +1063,7 @@
               esc(zn.cls || order[best])}"><b>${esc(L(zn.n, this.lang))}</b></span></p>`;
           }
         });
-        body = `<div class="fk-tw"><table class="fk-tbl${rks.length ? ' has-rk' + (rks.length > 1 ? ' has-rk2' : '') : ''}"><thead><tr>${head}${ro ? '' : '<th></th>'}</tr></thead>
+        body = `<div class="fk-tw"><table class="fk-tbl${rks.length ? ' has-rk' + (rks.length > 1 && !one ? ' has-rk2' : '') : ''}"><thead><tr>${head}${ro ? '' : '<th></th>'}</tr></thead>
           <tbody>${body_}</tbody></table></div>` + top
           + (ro || (f.max && rows.length >= f.max) ? '' :
             `<button type="button" class="fb sm" data-tadd="${esc(f.k)}">+ ${esc(T('rowAdd', this.lang))}</button>`);
@@ -1348,7 +1404,20 @@
         // ช่องระดับเก็บรหัสช่องของตาราง (4C) อย่างเดียว — ลงช่อง Risk Level ของกระดาษ
         // ระดับการยอมรับได้ดูจากรหัสในตาราง OMM ได้เสมอ หน้าจอแสดงสีและชื่อระดับให้เอง
         row[rk.level] = same ? '' : b.dataset.r + b.dataset.c;
+        /* ตารางเดียวหลายชุด — กดชุดแรกแล้วเลื่อนไปชุดถัดไปที่ยังว่างให้เอง */
+        if (f.riskOne && !same) {
+          const sets = riskSets(f), i = sets.indexOf(rk), nx = sets[i + 1];
+          self._rkMode = self._rkMode || {};
+          const live = sets.filter(r => evalCond(r.showIf, self.ctx()));
+          if (nx && live.indexOf(nx) >= 0 && !row[nx.level]) self._rkMode[k + ':' + ri] = live.indexOf(nx);
+        }
         self.set(k, arr); rerender();
+      }));
+    el.querySelectorAll('button[data-rkmode]').forEach(b =>
+      b.addEventListener('click', () => {
+        self._rkMode = self._rkMode || {};
+        self._rkMode[b.dataset.rkmode + ':' + b.dataset.tr] = Number(b.dataset.rki);
+        rerender();
       }));
 
     // ตารางแถวซ้ำ — เขียนค่าลงช่องโดยไม่ rerender ระหว่างพิมพ์ กัน focus หลุดเหมือน mask
