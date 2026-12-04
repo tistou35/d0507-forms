@@ -237,7 +237,7 @@ function doPost(e) {
       var hit = {};
       Object.keys(body.values || {}).forEach(function (k) {
         var before = yb.getText().indexOf('{{' + k + '}}') >= 0;
-        yb.replaceText('\\{\\{' + k + '\\}\\}', String(body.values[k]));
+        yb.replaceText('\\{\\{' + reEsc_(k) + '\\}\\}', String(body.values[k]));
         var after = yb.getText().indexOf('{{' + k + '}}') >= 0;
         hit[k] = { inTemplate: before, stillThere: after };
       });
@@ -646,7 +646,7 @@ function makePdfBlob_(folder, abbr, s, draftNote) {
 
     parts.forEach(function (part) {
       Object.keys(all).forEach(function (k) {
-        part.replaceText('\\{\\{' + k + '\\}\\}', String(all[k]));
+        part.replaceText('\\{\\{' + reEsc_(k) + '\\}\\}', String(all[k]));
       });
       // ช่องติ๊กที่ผู้กรอกไม่ได้แตะเลยจะไม่มีใน data — ต้องเป็น ☐ ไม่ใช่ช่องว่าง
       part.replaceText('\\{\\{k_[a-zA-Z0-9_\\-]+\\}\\}', '☐');
@@ -669,6 +669,13 @@ function makePdfBlob_(folder, abbr, s, draftNote) {
  *   {{k_s1Thunder}}        ช่องติ๊กเดี่ยว        → ☑ เมื่อ data.s1Thunder เป็นจริง
  *   {{k_s1Icing_moderate}} ตัวเลือกในกลุ่ม      → ☑ เมื่อ data.s1Icing === 'moderate'
  */
+/**
+ * key ที่เอาไปต่อเป็น regex ของ replaceText ต้อง escape ก่อน — ticks_ สร้าง key จากค่าที่ผู้กรอกพิมพ์
+ * (เช่นรายการข้อความของ DRF: k_curText_[1] OMM 1.1.1 (page 1-2) …) ถ้าไม่ escape วงเล็บในข้อความ
+ * ทำให้ "Invalid regular expression pattern" แล้วออก PDF ไม่ได้ทั้งใบ
+ */
+function reEsc_(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
 function ticks_(data) {
   var TICK = '☑', BOX = '☐', out = {};
   Object.keys(data).forEach(function (k) {
