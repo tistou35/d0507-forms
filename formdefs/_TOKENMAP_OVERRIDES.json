@@ -534,11 +534,11 @@
  "DRF": {
   "cells": {
    "Reviewed by (QM):\n___________________________": {
-    "tok": "{{qmName}}",
+    "tok": "{{sig_qmSign}}\n{{qmName}}\nDate: {{qmDate}}",
     "head": "Reviewed by (QM):\n"
    },
    "Approved by:\n___________________________": {
-    "tok": "{{approvedBy}}",
+    "tok": "{{sig_acmSign}}\n{{approvedBy}}\nDate: {{acmDate}}",
     "head": "Approved by:\n"
    },
    "Effective Date:\n___________________________": {
@@ -546,7 +546,15 @@
     "head": "Effective Date:\n"
    }
   },
-  "_why_cells": "ป้ายผู้ทบทวน (QM)/ผู้อนุมัติ/วันมีผล อยู่เซลล์เดียวกับเส้นว่าง"
+  "_why_cells": "ป้ายผู้ทบทวน (QM)/ผู้อนุมัติ/วันมีผล อยู่เซลล์เดียวกับเส้นว่าง",
+  "labels": {
+   "Requested by:": "{{sig_reqSign}}\n{{reqBy}}"
+  },
+  "_why_sigs": "ลายเซ็นผู้ขอ ผู้ทบทวน ผู้อนุมัติ ต้องอยู่ในช่องของกระดาษ (Requested by · Reviewed by (QM) · Approved by) ไม่ใช่บล็อก APPROVAL ท้ายเอกสาร — ผู้ควบคุมเอกสารสั่ง 04 DEC 2026 · บล็อกท้ายเหลือเฉพาะความเห็น",
+  "dropAuto": [
+   "{{qmName}}",
+   "{{approvedBy}}"
+  ]
  },
  "PCR-TKI": {
   "cells": {

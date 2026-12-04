@@ -579,6 +579,7 @@ footer{text-align:center;color:var(--g-400);font-size:12px;padding:20px}
 /* ตารางสีในแถว (MOC) — ช่องเล็กพอให้ 5×5 อยู่ในเซลล์เดียว
    สีตาม Risk Tolerability Matrix ของ OMM: เขียวเข้ม/เขียวอ่อน = ยอมรับได้ · เหลือง = ยอมรับได้ภายใต้เงื่อนไข · แดง/แดงเข้ม = ยอมรับไม่ได้ */
 .fk-tbl.has-rk{min-width:680px}
+.fk-tbl.has-rk2{min-width:900px}
 .fk-tbl .fk-trk-h{text-align:center;width:190px}
 .fk-tbl .fk-trk-td{padding:4px 4px;vertical-align:top}
 .fk-trk table{border-collapse:separate;border-spacing:2px;margin:0 auto}

@@ -1,10 +1,10 @@
 {
  "code": "MOC",
  "doc": "D-0507-MOC-001",
- "control": "SM-MOC-304-A",
+ "control": "SM-MOC-304-B",
  "_effNote": "ต้นฉบับ .docx และทะเบียนไม่มีวันที่มีผลบังคับใช้ — ต้องกำหนดและลงนามก่อนประกาศใช้จริง",
  "issue": "01",
- "rev": "00",
+ "rev": "01",
  "eff": "",
  "title": {
   "th": "แบบบริหารการเปลี่ยนแปลง",
@@ -276,7 +276,7 @@
       {
        "k": "hazard",
        "type": "text",
-       "w": "30%",
+       "w": "24%",
        "label": {
         "th": "อันตราย / ความเสี่ยง",
         "en": "Hazard / risk"
@@ -287,212 +287,437 @@
        "type": "text",
        "w": "12%",
        "label": {
-        "th": "โอกาสเกิด (1–5)",
+        "th": "โอกาสเกิดก่อนมาตรการ (1–5)",
         "en": "Likelihood"
-       }
+       },
+       "noText": true
       },
       {
        "k": "severity",
        "type": "text",
        "w": "12%",
        "label": {
-        "th": "ความรุนแรง (A–E)",
+        "th": "ความรุนแรงก่อนมาตรการ (A–E)",
         "en": "Severity"
-       }
+       },
+       "noText": true
       },
       {
        "k": "level",
        "type": "text",
        "w": "13%",
        "label": {
-        "th": "ระดับความเสี่ยง",
-        "en": "Risk level"
+        "th": "ระดับความเสี่ยงก่อนมาตรการ",
+        "en": "Initial risk level"
+       },
+       "tag": {
+        "th": "ก่อนมาตรการ",
+        "en": "Initial"
        }
       },
       {
        "k": "mitigation",
        "type": "text",
-       "w": "33%",
+       "w": "30%",
        "label": {
-        "th": "มาตรการลดความเสี่ยง",
+        "th": "② มาตรการลดความเสี่ยง",
         "en": "Mitigation measure"
        }
+      },
+      {
+       "k": "likelihood2",
+       "type": "text",
+       "w": "8%",
+       "label": {
+        "th": "โอกาสเกิดหลังมาตรการ (1–5)",
+        "en": "Residual likelihood"
+       },
+       "noText": true,
+       "showIf": "formRev != 00"
+      },
+      {
+       "k": "severity2",
+       "type": "text",
+       "w": "8%",
+       "label": {
+        "th": "ความรุนแรงหลังมาตรการ (A–E)",
+        "en": "Residual severity"
+       },
+       "noText": true,
+       "showIf": "formRev != 00"
+      },
+      {
+       "k": "level2",
+       "type": "text",
+       "w": "8%",
+       "label": {
+        "th": "ระดับความเสี่ยงหลังมาตรการ",
+        "en": "Residual risk level"
+       },
+       "tag": {
+        "th": "หลังมาตรการ",
+        "en": "Residual"
+       },
+       "showIf": "formRev != 00"
       }
      ],
-     "risk": {
-      "_src": "OMM 2026 V3 — SMS · Tolerability · Risk Tolerability Matrix (Probability × Severity) · red = unacceptable, yellow = tolerable, green = acceptable",
-      "rowKey": "likelihood",
-      "colKey": "severity",
-      "level": "level",
-      "head": {
-       "th": "ความเสี่ยง — กดช่องสี (โอกาส × ความรุนแรง)",
-       "en": "Risk — click a colour (likelihood × severity)"
-      },
-      "pick": {
-       "th": "ยังไม่ได้เลือก",
-       "en": "Not assessed"
-      },
-      "overall": {
-       "th": "ระดับสูงสุดในตาราง:",
-       "en": "Highest in table:"
-      },
-      "rows": [
-       {
-        "v": "5",
-        "n": {
-         "th": "บ่อยครั้ง (Frequent)",
-         "en": "Frequent"
+     "risk": [
+      {
+       "id": "initial",
+       "_src": "OMM 2026 V3 — SMS · Tolerability · Risk Tolerability Matrix (Probability × Severity) · red = unacceptable, yellow = tolerable, green = acceptable",
+       "rowKey": "likelihood",
+       "colKey": "severity",
+       "level": "level",
+       "head": {
+        "th": "① ก่อนมาตรการ — กดช่องสี (โอกาส × ความรุนแรง)",
+        "en": "① Initial risk — click a colour (likelihood × severity)"
+       },
+       "pick": {
+        "th": "ยังไม่ได้เลือก",
+        "en": "Not assessed"
+       },
+       "overall": {
+        "th": "ระดับสูงสุดก่อนมาตรการ:",
+        "en": "Highest initial risk:"
+       },
+       "rows": [
+        {
+         "v": "5",
+         "n": {
+          "th": "บ่อยครั้ง (Frequent)",
+          "en": "Frequent"
+         }
+        },
+        {
+         "v": "4",
+         "n": {
+          "th": "เป็นครั้งคราว (Occasional)",
+          "en": "Occasional"
+         }
+        },
+        {
+         "v": "3",
+         "n": {
+          "th": "ไม่น่าเกิดแต่เป็นไปได้ (Remote)",
+          "en": "Remote"
+         }
+        },
+        {
+         "v": "2",
+         "n": {
+          "th": "ไม่น่าจะเกิด (Improbable)",
+          "en": "Improbable"
+         }
+        },
+        {
+         "v": "1",
+         "n": {
+          "th": "แทบเป็นไปไม่ได้ (Extremely improbable)",
+          "en": "Extremely improbable"
+         }
+        }
+       ],
+       "cols": [
+        {
+         "v": "A",
+         "n": {
+          "th": "เล็กน้อยมาก (Negligible)",
+          "en": "Negligible"
+         }
+        },
+        {
+         "v": "B",
+         "n": {
+          "th": "เล็กน้อย (Minor)",
+          "en": "Minor"
+         }
+        },
+        {
+         "v": "C",
+         "n": {
+          "th": "สำคัญ (Major)",
+          "en": "Major"
+         }
+        },
+        {
+         "v": "D",
+         "n": {
+          "th": "อันตราย (Hazardous)",
+          "en": "Hazardous"
+         }
+        },
+        {
+         "v": "E",
+         "n": {
+          "th": "หายนะ (Catastrophic)",
+          "en": "Catastrophic"
+         }
+        }
+       ],
+       "cells": {
+        "5": [
+         "y",
+         "r",
+         "r",
+         "r2",
+         "r2"
+        ],
+        "4": [
+         "g1",
+         "y",
+         "r",
+         "r",
+         "r2"
+        ],
+        "3": [
+         "g1",
+         "g1",
+         "y",
+         "r",
+         "r"
+        ],
+        "2": [
+         "g2",
+         "g1",
+         "g1",
+         "y",
+         "y"
+        ],
+        "1": [
+         "g2",
+         "g2",
+         "g2",
+         "g1",
+         "g1"
+        ]
+       },
+       "zones": {
+        "g2": {
+         "cls": "g2",
+         "n": {
+          "th": "ยอมรับได้",
+          "en": "Acceptable"
+         }
+        },
+        "g1": {
+         "cls": "g1",
+         "n": {
+          "th": "ยอมรับได้",
+          "en": "Acceptable"
+         }
+        },
+        "y": {
+         "cls": "y",
+         "n": {
+          "th": "ยอมรับได้เมื่อมีมาตรการลดความเสี่ยง",
+          "en": "Tolerable"
+         }
+        },
+        "r": {
+         "cls": "r",
+         "n": {
+          "th": "ยอมรับไม่ได้",
+          "en": "Unacceptable"
+         }
+        },
+        "r2": {
+         "cls": "r2",
+         "n": {
+          "th": "ยอมรับไม่ได้",
+          "en": "Unacceptable"
+         }
         }
        },
-       {
-        "v": "4",
-        "n": {
-         "th": "เป็นครั้งคราว (Occasional)",
-         "en": "Occasional"
-        }
-       },
-       {
-        "v": "3",
-        "n": {
-         "th": "ไม่น่าเกิดแต่เป็นไปได้ (Remote)",
-         "en": "Remote"
-        }
-       },
-       {
-        "v": "2",
-        "n": {
-         "th": "ไม่น่าจะเกิด (Improbable)",
-         "en": "Improbable"
-        }
-       },
-       {
-        "v": "1",
-        "n": {
-         "th": "แทบเป็นไปไม่ได้ (Extremely improbable)",
-         "en": "Extremely improbable"
-        }
+       "tag": {
+        "th": "ก่อนมาตรการ",
+        "en": "Initial"
        }
-      ],
-      "cols": [
-       {
-        "v": "A",
-        "n": {
-         "th": "เล็กน้อยมาก (Negligible)",
-         "en": "Negligible"
-        }
-       },
-       {
-        "v": "B",
-        "n": {
-         "th": "เล็กน้อย (Minor)",
-         "en": "Minor"
-        }
-       },
-       {
-        "v": "C",
-        "n": {
-         "th": "สำคัญ (Major)",
-         "en": "Major"
-        }
-       },
-       {
-        "v": "D",
-        "n": {
-         "th": "อันตราย (Hazardous)",
-         "en": "Hazardous"
-        }
-       },
-       {
-        "v": "E",
-        "n": {
-         "th": "หายนะ (Catastrophic)",
-         "en": "Catastrophic"
-        }
-       }
-      ],
-      "cells": {
-       "5": [
-        "y",
-        "r",
-        "r",
-        "r2",
-        "r2"
-       ],
-       "4": [
-        "g1",
-        "y",
-        "r",
-        "r",
-        "r2"
-       ],
-       "3": [
-        "g1",
-        "g1",
-        "y",
-        "r",
-        "r"
-       ],
-       "2": [
-        "g2",
-        "g1",
-        "g1",
-        "y",
-        "y"
-       ],
-       "1": [
-        "g2",
-        "g2",
-        "g2",
-        "g1",
-        "g1"
-       ]
       },
-      "zones": {
-       "g2": {
-        "cls": "g2",
-        "n": {
-         "th": "ยอมรับได้",
-         "en": "Acceptable"
+      {
+       "id": "residual",
+       "rowKey": "likelihood2",
+       "colKey": "severity2",
+       "level": "level2",
+       "head": {
+        "th": "③ หลังมาตรการ — ความเสี่ยงที่เหลือ (residual)",
+        "en": "③ Residual risk — after mitigation"
+       },
+       "pick": {
+        "th": "ยังไม่ได้เลือก",
+        "en": "Not assessed"
+       },
+       "overall": {
+        "th": "ระดับสูงสุดหลังมาตรการ:",
+        "en": "Highest residual risk:"
+       },
+       "rows": [
+        {
+         "v": "5",
+         "n": {
+          "th": "บ่อยครั้ง (Frequent)",
+          "en": "Frequent"
+         }
+        },
+        {
+         "v": "4",
+         "n": {
+          "th": "เป็นครั้งคราว (Occasional)",
+          "en": "Occasional"
+         }
+        },
+        {
+         "v": "3",
+         "n": {
+          "th": "ไม่น่าเกิดแต่เป็นไปได้ (Remote)",
+          "en": "Remote"
+         }
+        },
+        {
+         "v": "2",
+         "n": {
+          "th": "ไม่น่าจะเกิด (Improbable)",
+          "en": "Improbable"
+         }
+        },
+        {
+         "v": "1",
+         "n": {
+          "th": "แทบเป็นไปไม่ได้ (Extremely improbable)",
+          "en": "Extremely improbable"
+         }
+        }
+       ],
+       "cols": [
+        {
+         "v": "A",
+         "n": {
+          "th": "เล็กน้อยมาก (Negligible)",
+          "en": "Negligible"
+         }
+        },
+        {
+         "v": "B",
+         "n": {
+          "th": "เล็กน้อย (Minor)",
+          "en": "Minor"
+         }
+        },
+        {
+         "v": "C",
+         "n": {
+          "th": "สำคัญ (Major)",
+          "en": "Major"
+         }
+        },
+        {
+         "v": "D",
+         "n": {
+          "th": "อันตราย (Hazardous)",
+          "en": "Hazardous"
+         }
+        },
+        {
+         "v": "E",
+         "n": {
+          "th": "หายนะ (Catastrophic)",
+          "en": "Catastrophic"
+         }
+        }
+       ],
+       "cells": {
+        "5": [
+         "y",
+         "r",
+         "r",
+         "r2",
+         "r2"
+        ],
+        "4": [
+         "g1",
+         "y",
+         "r",
+         "r",
+         "r2"
+        ],
+        "3": [
+         "g1",
+         "g1",
+         "y",
+         "r",
+         "r"
+        ],
+        "2": [
+         "g2",
+         "g1",
+         "g1",
+         "y",
+         "y"
+        ],
+        "1": [
+         "g2",
+         "g2",
+         "g2",
+         "g1",
+         "g1"
+        ]
+       },
+       "zones": {
+        "g2": {
+         "cls": "g2",
+         "n": {
+          "th": "ยอมรับได้",
+          "en": "Acceptable"
+         }
+        },
+        "g1": {
+         "cls": "g1",
+         "n": {
+          "th": "ยอมรับได้",
+          "en": "Acceptable"
+         }
+        },
+        "y": {
+         "cls": "y",
+         "n": {
+          "th": "ยอมรับได้เมื่อมีมาตรการลดความเสี่ยง",
+          "en": "Tolerable"
+         }
+        },
+        "r": {
+         "cls": "r",
+         "n": {
+          "th": "ยอมรับไม่ได้",
+          "en": "Unacceptable"
+         }
+        },
+        "r2": {
+         "cls": "r2",
+         "n": {
+          "th": "ยอมรับไม่ได้",
+          "en": "Unacceptable"
+         }
         }
        },
-       "g1": {
-        "cls": "g1",
-        "n": {
-         "th": "ยอมรับได้",
-         "en": "Acceptable"
-        }
+       "tag": {
+        "th": "หลังมาตรการ",
+        "en": "Residual"
        },
-       "y": {
-        "cls": "y",
-        "n": {
-         "th": "ยอมรับได้เมื่อมีมาตรการลดความเสี่ยง",
-         "en": "Tolerable"
-        }
-       },
-       "r": {
-        "cls": "r",
-        "n": {
-         "th": "ยอมรับไม่ได้",
-         "en": "Unacceptable"
-        }
-       },
-       "r2": {
-        "cls": "r2",
-        "n": {
-         "th": "ยอมรับไม่ได้",
-         "en": "Unacceptable"
-        }
+       "after": "initial",
+       "showIf": "formRev != 00",
+       "missing": {
+        "th": "ยังไม่ได้ประเมินหลังมาตรการ {n} แถว — ทุกอันตรายที่ประเมินก่อนมาตรการแล้ว ต้องประเมินอีกครั้งว่าความเสี่ยงลดลงเหลือระดับใด",
+        "en": "{n} row(s) not yet reassessed after mitigation — every hazard assessed initially must be reassessed for its residual risk."
        }
       }
-     }
+     ]
     },
     {
      "k": "overallRisk",
      "type": "select",
      "req": true,
      "label": {
-      "th": "ผลการประเมินความเสี่ยงโดยรวม",
-      "en": "Overall risk determination"
+      "th": "ผลการประเมินความเสี่ยงโดยรวม (หลังมาตรการ)",
+      "en": "Overall risk determination (after mitigation)"
      },
      "opt": [
       {
@@ -523,12 +748,21 @@
         "en": "Not acceptable — change rejected"
        }
       }
+     ],
+     "labelIf": [
+      {
+       "when": "formRev == 00",
+       "label": {
+        "th": "ผลการประเมินความเสี่ยงโดยรวม",
+        "en": "Overall risk determination"
+       }
+      }
      ]
     }
    ],
    "desc": {
-    "th": "กดช่องสีในแต่ละแถว — แถวคือโอกาสเกิด 1 แทบเป็นไปไม่ได้ → 5 บ่อยครั้ง · คอลัมน์คือความรุนแรง A เล็กน้อยมาก → E หายนะ · ตาม Risk Tolerability Matrix ใน OMM (แดง = ยอมรับไม่ได้ · เหลือง = ต้องมีมาตรการ · เขียว = ยอมรับได้)",
-    "en": "Click a colour in each row — rows are likelihood 1 extremely improbable → 5 frequent; columns are severity A negligible → E catastrophic. Per the OMM Risk Tolerability Matrix."
+    "th": "ประเมินสองครั้งในแต่ละแถว — (1) ก่อนมาตรการ กดช่องสีตามโอกาสเกิดและความรุนแรงของอันตรายที่ระบุ (2) เขียนมาตรการลดความเสี่ยง (3) หลังมาตรการ กดช่องสีอีกครั้งว่าเมื่อทำตามมาตรการแล้วความเสี่ยงเหลือระดับใด · แถวคือโอกาสเกิด 1 แทบเป็นไปไม่ได้ → 5 บ่อยครั้ง · คอลัมน์คือความรุนแรง A เล็กน้อยมาก → E หายนะ · ตาม Risk Tolerability Matrix ใน OMM (แดง = ยอมรับไม่ได้ · เหลือง = ต้องมีมาตรการ · เขียว = ยอมรับได้)",
+    "en": "Assess each row twice — (1) initial: click a colour for the likelihood and severity of the hazard as identified; (2) write the mitigation; (3) residual: click again for the risk that remains once the mitigation is in place. Rows are likelihood 1 extremely improbable → 5 frequent; columns are severity A negligible → E catastrophic. Per the OMM Risk Tolerability Matrix."
    }
   },
   {

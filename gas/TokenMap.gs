@@ -1012,10 +1012,6 @@ var TOKEN_MAP = {
         "tok": "{{reqDate}}"
       },
       {
-        "label": "Requested by:",
-        "tok": "{{reqBy}}"
-      },
-      {
         "label": "Department:",
         "tok": "{{reqDept}}"
       },
@@ -1046,6 +1042,10 @@ var TOKEN_MAP = {
       {
         "label": "Additional explanation:",
         "tok": "{{explain}}"
+      },
+      {
+        "label": "Requested by:",
+        "tok": "{{sig_reqSign}}\n{{reqBy}}"
       }
     ],
     "byLine": [],
@@ -1053,12 +1053,12 @@ var TOKEN_MAP = {
       {
         "cell": "Reviewed by (QM):\n___________________________",
         "head": "Reviewed by (QM):\n",
-        "tok": "{{qmName}}"
+        "tok": "{{sig_qmSign}}\n{{qmName}}\nDate: {{qmDate}}"
       },
       {
         "cell": "Approved by:\n___________________________",
         "head": "Approved by:\n",
-        "tok": "{{approvedBy}}"
+        "tok": "{{sig_acmSign}}\n{{approvedBy}}\nDate: {{acmDate}}"
       },
       {
         "cell": "Effective Date:\n___________________________",
@@ -1123,48 +1123,18 @@ var TOKEN_MAP = {
     "boxesInDocx": 10,
     "approval": [
       {
-        "tok": "{{qmDate}}",
-        "label": "Date reviewed",
-        "labelTh": "วันที่ทบทวน",
-        "sign": false
-      },
-      {
         "tok": "{{qmComment}}",
         "label": "Comment",
         "labelTh": "ความเห็น",
         "sign": false
-      },
-      {
-        "tok": "{{sig_qmSign}}",
-        "label": "Reviewer signature",
-        "labelTh": "ลายเซ็นผู้ทบทวน",
-        "sign": true
       }
     ],
     "manual": [
-      {
-        "tok": "{{sig_reqSign}}",
-        "label": "Requester signature",
-        "labelTh": "ลายเซ็นผู้ขอแก้ไข",
-        "sign": true
-      },
-      {
-        "tok": "{{acmDate}}",
-        "label": "Date approved",
-        "labelTh": "วันที่อนุมัติ",
-        "sign": false
-      },
       {
         "tok": "{{acmComment}}",
         "label": "Comment",
         "labelTh": "ความเห็น",
         "sign": false
-      },
-      {
-        "tok": "{{sig_acmSign}}",
-        "label": "Approver signature",
-        "labelTh": "ลายเซ็นผู้อนุมัติ",
-        "sign": true
       }
     ]
   },
@@ -2293,7 +2263,7 @@ var TOKEN_MAP = {
   "MOC": {
     "abbr": "MOC",
     "docx": "D-0507-MOC-001.docx",
-    "control": "SM-MOC-304-A",
+    "control": "SM-MOC-304-B",
     "orderWarn": [],
     "byLabel": [
       {
@@ -2452,11 +2422,23 @@ var TOKEN_MAP = {
           },
           {
             "k": "level",
-            "head": "Risk level"
+            "head": "Initial risk level"
           },
           {
             "k": "mitigation",
             "head": "Mitigation measure"
+          },
+          {
+            "k": "likelihood2",
+            "head": "Residual likelihood"
+          },
+          {
+            "k": "severity2",
+            "head": "Residual severity"
+          },
+          {
+            "k": "level2",
+            "head": "Residual risk level"
           }
         ],
         "grow": true

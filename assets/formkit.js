@@ -189,6 +189,10 @@
   }
   /* แถวของ field ชนิด table — เติมให้ครบ rows ขั้นต่ำเสมอ
      กระดาษพิมพ์แถวว่างไว้ให้เขียน หน้าจอจึงควรมีแถวว่างรออยู่เท่ากัน ไม่ใช่เริ่มจากศูนย์ */
+  /* ชุดตารางสีของตาราง — risk เป็น object (ชุดเดียว) หรือ array ก็ได้ */
+  function riskSets(f) {
+    return Array.isArray(f.risk) ? f.risk : (f.risk ? [f.risk] : []);
+  }
   function tableRows(f, v, ro) {
     const arr = Array.isArray(v) ? v.slice() : [];
     /* แถวว่างมีไว้ให้คนเขียน — ตารางที่แก้ไม่ได้ไม่มีคนเขียน เติมไปก็เป็นช่องว่าง
@@ -477,9 +481,13 @@
 
     // ตารางแถวซ้ำ — แถวว่างไม่ต้องพิมพ์ลงเอกสาร
     if (Array.isArray(v) && v.length && typeof v[0] === 'object') {
-      const cols = f.cols || [];
+      /* noText — คอลัมน์ที่ซ้ำกับคอลัมน์อื่น (โอกาส/ความรุนแรง อยู่ในรหัสระดับ 4C แล้ว)
+         tag — ป้ายสั้นหน้าค่า ให้อ่านออกว่าระดับไหนเป็นก่อน/หลังมาตรการ */
+      const ctx = this.ctx();
+      const cols = (f.cols || []).filter(c => !c.noText && evalCond(c.showIf, ctx));
       return v.filter(r => r && Object.keys(r).some(k => String(r[k] || '').trim() !== ''))
-        .map((r, i) => (i + 1) + '. ' + cols.map(c => r[c.k])
+        .map((r, i) => (i + 1) + '. ' + cols.map(c => (c.tag && String(r[c.k] || '').trim() !== '')
+          ? L(c.tag, lg) + ' ' + r[c.k] : r[c.k])
           .filter(x => String(x || '').trim() !== '').join('  ·  '))
         .join('\n');
     }
@@ -909,20 +917,28 @@
              rows  แกนตั้ง บนลงล่าง  [{v, n}]   → เก็บใน rowKey
              cols  แกนนอน ซ้ายไปขวา [{v, n}]   → เก็บใน colKey
              cells { rowV: [zone…] }            zones { zone: { n, cls } } → level */
-        const rk = f.risk || null;
-        const rkCols = rk ? [rk.rowKey, rk.colKey, rk.level] : [];
-        const rkFirst = rk ? cols.map(c => c.k).find(k => rkCols.indexOf(k) >= 0) : null;
-        const head = cols.map(c => {
-          if (rk && c.k === rkFirst)
+        /* ตารางหนึ่งมีตารางสีได้หลายชุด (risk เป็น array) — MOC Rev 01 ประเมินก่อนมาตรการ
+           แล้วประเมินอีกครั้งหลังมาตรการ (residual) ว่าความเสี่ยงลดลงไประดับใด
+           ชุดที่มี showIf ไม่ผ่าน (ใบ Rev 00 ที่ไม่เคยถามข้อนั้น) ซ่อนทั้งชุด ไม่ขึ้นว่า "ยังไม่ได้ประเมิน" */
+        const ctx = this.ctx();
+        const rks = riskSets(f).filter(r => evalCond(r.showIf, ctx));
+        const hidden = riskSets(f).filter(r => rks.indexOf(r) < 0)
+          .reduce((a, r) => a.concat([r.rowKey, r.colKey, r.level]), []);
+        const rkOf = k => rks.find(r => [r.rowKey, r.colKey, r.level].indexOf(k) >= 0) || null;
+        const rkFirst = r => cols.map(c => c.k).find(k => [r.rowKey, r.colKey, r.level].indexOf(k) >= 0);
+        const vcols = cols.filter(c => hidden.indexOf(c.k) < 0);
+        const head = vcols.map(c => {
+          const rk = rkOf(c.k);
+          if (rk && c.k === rkFirst(rk))
             return `<th colspan="3" class="fk-trk-h">${esc(L(rk.head, this.lang) || '')}</th>`;
-          if (rkCols.indexOf(c.k) >= 0) return '';
+          if (rk) return '';
           return `<th${c.w ? ` style="width:${esc(c.w)}"` : ''}>${esc(L(c.label, this.lang))}</th>`;
         }).join('');
-        const rkZone = (rv, cv) => {
+        const rkZone = (rk, rv, cv) => {
           const ci = (rk.cols || []).findIndex(c => String(c.v) === String(cv));
           return ci < 0 ? '' : ((rk.cells || {})[String(rv)] || [])[ci] || '';
         };
-        const rkCell = (row, ri) => {
+        const rkCell = (rk, ix, row, ri) => {
           const vr = row[rk.rowKey], vc = row[rk.colKey];
           let g = `<div class="fk-trk"><table><thead><tr><th></th>`
             + (rk.cols || []).map(c => `<th title="${esc(L(c.n, this.lang) || '')}">${esc(c.v)}</th>`).join('')
@@ -930,17 +946,17 @@
           (rk.rows || []).forEach(r => {
             g += `<tr><th title="${esc(L(r.n, this.lang) || '')}">${esc(r.v)}</th>`;
             (rk.cols || []).forEach(c => {
-              const z = rkZone(r.v, c.v), zn = (rk.zones || {})[z] || {};
+              const z = rkZone(rk, r.v, c.v), zn = (rk.zones || {})[z] || {};
               const on = String(vr) === String(r.v) && String(vc) === String(c.v);
               g += `<td><button type="button" class="rm z-${esc(zn.cls || z)}${on ? ' on' : ''}"
-                data-trk="${esc(f.k)}" data-tr="${ri}" data-r="${esc(r.v)}" data-c="${esc(c.v)}"
+                data-trk="${esc(f.k)}" data-rki="${ix}" data-tr="${ri}" data-r="${esc(r.v)}" data-c="${esc(c.v)}"
                 title="${esc(r.v + c.v + ' · ' + (L(r.n, this.lang) || '') + ' × ' + (L(c.n, this.lang) || '') + ' · ' + (L(zn.n, this.lang) || ''))}"
-                aria-label="${esc(r.v + c.v)}" aria-pressed="${on}"${ro ? ' disabled' : ''}></button></td>`;
+                aria-label="${esc((L(rk.tag, this.lang) || '') + ' ' + r.v + c.v)}" aria-pressed="${on}"${ro ? ' disabled' : ''}></button></td>`;
             });
             g += '</tr>';
           });
           g += `</tbody></table>`;
-          const z = rkZone(vr, vc), zn = (rk.zones || {})[z];
+          const z = rkZone(rk, vr, vc), zn = (rk.zones || {})[z];
           if (zn) {
             const rn = (rk.rows || []).find(r => String(r.v) === String(vr)) || {};
             const cn = (rk.cols || []).find(c => String(c.v) === String(vc)) || {};
@@ -953,9 +969,10 @@
           }
           return `<td colspan="3" class="fk-trk-td">${g}</div></td>`;
         };
-        const body_ = rows.map((row, ri) => `<tr>${cols.map(c => {
-          if (rk && c.k === rkFirst) return rkCell(row, ri);
-          if (rkCols.indexOf(c.k) >= 0) return '';
+        const body_ = rows.map((row, ri) => `<tr>${vcols.map(c => {
+          const rk = rkOf(c.k);
+          if (rk && c.k === rkFirst(rk)) return rkCell(rk, riskSets(f).indexOf(rk), row, ri);
+          if (rk) return '';
           const cv = row[c.k] == null ? '' : row[c.k];
           /* select — ค่าที่ต้องเลือกจากรายการ (MRF: ภารกิจ D0507 / BSC) พิมพ์เองแล้วสะกดต่างจะคิดเงินผิดภารกิจ */
           if (c.type === 'select') return `<td><select data-tk="${esc(f.k)}" data-tr="${ri}" data-tc="${esc(c.k)}"${ro ? ' disabled' : ''}>${
@@ -968,18 +985,29 @@
             data-tdel="${esc(f.k)}" data-tr="${ri}"
             aria-label="${esc(T('rowDel', this.lang))} ${ri + 1}">×</button></td>`}</tr>`).join('');
         let top = '';
-        if (rk && rk.overall) {
+        rks.forEach(rk => {
+          /* ชุดที่ต้องประเมินต่อจากชุดก่อน (after) — แถวที่ประเมินก่อนมาตรการแล้ว แต่ยังไม่ประเมินหลัง
+             บอกจำนวนแถวไว้ ไม่บล็อกการส่ง (ช่องบังคับของตารางนับทั้งตาราง ไม่ใช่รายแถว)
+             ระหว่างที่ยังขาด ไม่แสดง "ระดับสูงสุดหลังมาตรการ" — แถวที่ยังไม่ประเมินอาจสูงกว่า
+             ตัวเลขที่เห็นจึงจะบอกว่ายอมรับได้ทั้งที่ยังไม่รู้ */
+          const pre = rk.after && rks.find(x => x.id === rk.after);
+          const gap = pre ? rows.filter(r => r[pre.level] && !r[rk.level]).length : 0;
+          if (gap && rk.missing) {
+            top += `<p class="fk-soft">${esc(L(rk.missing, this.lang).replace('{n}', gap))}</p>`;
+            return;
+          }
+          if (!rk.overall) return;
           /* ระดับสูงสุดในตาราง — บอกไว้ใต้ตาราง ไม่ไปเลือก "ผลโดยรวม" แทนคนกรอก */
           const order = Object.keys(rk.zones || {});
           let best = -1;
-          rows.forEach(r => { const i = order.indexOf(rkZone(r[rk.rowKey], r[rk.colKey])); if (i > best) best = i; });
+          rows.forEach(r => { const i = order.indexOf(rkZone(rk, r[rk.rowKey], r[rk.colKey])); if (i > best) best = i; });
           if (best >= 0) {
             const zn = rk.zones[order[best]];
-            top = `<p class="fk-trk-max">${esc(L(rk.overall, this.lang))} <span class="fk-trk-out z-${
+            top += `<p class="fk-trk-max">${esc(L(rk.overall, this.lang))} <span class="fk-trk-out z-${
               esc(zn.cls || order[best])}"><b>${esc(L(zn.n, this.lang))}</b></span></p>`;
           }
-        }
-        body = `<div class="fk-tw"><table class="fk-tbl${rk ? ' has-rk' : ''}"><thead><tr>${head}${ro ? '' : '<th></th>'}</tr></thead>
+        });
+        body = `<div class="fk-tw"><table class="fk-tbl${rks.length ? ' has-rk' + (rks.length > 1 ? ' has-rk2' : '') : ''}"><thead><tr>${head}${ro ? '' : '<th></th>'}</tr></thead>
           <tbody>${body_}</tbody></table></div>` + top
           + (ro || (f.max && rows.length >= f.max) ? '' :
             `<button type="button" class="fb sm" data-tadd="${esc(f.k)}">+ ${esc(T('rowAdd', this.lang))}</button>`);
@@ -1308,7 +1336,7 @@
     el.querySelectorAll('button[data-trk]').forEach(b =>
       b.addEventListener('click', () => {
         const k = b.dataset.trk, ri = Number(b.dataset.tr);
-        const f = self.fields[k] || {}, rk = f.risk;
+        const f = self.fields[k] || {}, rk = riskSets(f)[Number(b.dataset.rki) || 0];
         if (!rk) return;
         const arr = tableRows(f, self.data[k]).map(r => Object.assign({}, r));
         const row = arr[ri] || (arr[ri] = {});
