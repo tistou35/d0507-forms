@@ -1090,6 +1090,8 @@ function dropEmptyRows_(body) {
  */
 function dropEmptyComments_(body) {
   for (var i = body.getNumChildren() - 1; i >= 1; i--) {
+    // ลบตารางกับหัวบล็อกไปแล้วจำนวนลูกลดลง — ตำแหน่งที่วนอยู่อาจเลยท้ายเอกสาร
+    if (i >= body.getNumChildren()) continue;
     var ch = body.getChild(i);
     if (ch.getType() !== DocumentApp.ElementType.TABLE) continue;
     var head = body.getChild(i - 1);
