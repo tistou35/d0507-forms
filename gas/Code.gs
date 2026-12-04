@@ -270,6 +270,11 @@ function doPost(e) {
     }
 
     // PDF ตามแบบฟอร์มควบคุมของใบที่ส่งแล้ว — อนุมัติแล้วคืนฉบับที่ออกจริง · ยังไม่จบสร้างฉบับร่างจากแม่แบบเดียวกัน
+    /* ออก PDF ฉบับจริงใหม่หลังแก้แม่แบบ (ดู reissuePdf_) — ผู้ดูแลเท่านั้น */
+    if (body.action === 'reissuePdf') {
+      if (who.anonymous) throw new Error('ต้องเข้าสู่ระบบเจ้าหน้าที่ก่อน');
+      return json_({ ok: true, result: reissuePdf_(body, who) });
+    }
     if (body.action === 'subPdf') {
       if (who.anonymous) throw new Error('ต้องเข้าสู่ระบบก่อน');
       return json_({ ok: true, result: subPdf_(body) });
@@ -600,6 +605,54 @@ function subPdf_(body) {
     : 'DRAFT — NOT YET APPROVED' + (s.step ? ' (awaiting step ' + s.step + (s.assignTo ? ' · ' + s.assignTo : '') + ')' : '') + ' — not a controlled record';
   var blob = makePdfBlob_(folder, abbr, s, note);
   return { final: false, name: s.tracking + ' (draft).pdf', bytes: Utilities.base64Encode(blob.getBytes()) };
+}
+
+/**
+ * ออก PDF ฉบับจริงของใบที่อนุมัติแล้วใหม่ — ใช้เมื่อแก้แม่แบบ (layout) หลังออกเอกสารไปแล้ว
+ * ผู้ดูแลระบบเท่านั้น · ต้องระบุเหตุผล · อ่านใบจาก Firestore ด้วย token ของผู้เรียก ไม่รับเนื้อหาจากหน้าเว็บ
+ * ฉบับเดิมไม่ลบ — เปลี่ยนชื่อเป็น "<เลขที่> (superseded <วันเวลา>).pdf" และจดเหตุผลไว้ในคำอธิบายไฟล์
+ * วันที่ประทับในเอกสารเป็นเวลาที่อนุมัติ (closedAt) ไม่ใช่วันนี้ · แถวในชีตชี้ไปไฟล์ใหม่
+ */
+function reissuePdf_(body, who) {
+  var admins = {};
+  try { admins = fsGet_('config/admins', body.idToken); } catch (e) { throw new Error('ตรวจสิทธิ์ผู้ดูแลไม่ได้: ' + e.message); }
+  if ((admins.uids || []).indexOf(who.uid) < 0) throw new Error('ต้องเป็นผู้ดูแลระบบ');
+  var reason = String(body.reason || '').trim();
+  if (reason.length < 5 || reason.length > 300) throw new Error('ต้องระบุเหตุผล 5–300 ตัวอักษร');
+  var id = String(body.subId || '');
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error('subId ไม่ถูกต้อง');
+  var s = fsGet_('submissions/' + id, body.idToken);
+  if (s.status !== 'complete') throw new Error('ออกใหม่ได้เฉพาะใบที่อนุมัติแล้ว');
+  if (!s.formCode || !s.tracking) throw new Error('ใบนี้ไม่มีรหัสฟอร์มหรือเลขที่');
+  var abbr = String(s.formCode).replace(/[^A-Za-z0-9\-]/g, '');
+  var folder = subFolder_(abbr), name = s.tracking + '.pdf';
+  var olds = folder.getFilesByName(name), oldList = [];
+  while (olds.hasNext()) oldList.push(olds.next());
+  if (!oldList.length) throw new Error('ยังไม่มี ' + name + ' — ใช้การส่งออกปกติ ไม่ใช่การออกใหม่');
+  if (s.closedAt) s.submittedAt = s.closedAt;
+  var blob = makePdfBlob_(folder, abbr, s, '');          // สร้างก่อน ถ้าล้มฉบับเดิมยังอยู่ชื่อเดิม
+  var stamp = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HHmm');
+  var renamed = oldList.map(function (f, i) {
+    var nm = s.tracking + ' (superseded ' + stamp + (oldList.length > 1 ? ' #' + (i + 1) : '') + ').pdf';
+    f.setName(nm);
+    f.setDescription('Superseded ' + stamp + ' by ' + (who.email || who.uid) + ' — ' + reason);
+    return nm;
+  });
+  var pdf = folder.createFile(blob.setName(name));
+  pdf.setDescription('Reissued ' + stamp + ' by ' + (who.email || who.uid) + ' — ' + reason);
+  var row = false, sh = folder.getFilesByName(abbr + ' — Records');
+  if (sh.hasNext()) {
+    var sheet = SpreadsheetApp.open(sh.next()).getSheets()[0];
+    var head = sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getValues()[0];
+    var tc = head.indexOf('เลขที่') + 1, pc = head.indexOf('PDF') + 1;
+    if (tc > 0 && pc > 0 && sheet.getLastRow() > 1) {
+      var col = sheet.getRange(2, tc, sheet.getLastRow() - 1, 1).getValues();
+      for (var r = 0; r < col.length; r++) if (String(col[r][0]) === String(s.tracking)) {
+        sheet.getRange(r + 2, pc).setValue(pdf.getUrl()); row = r + 2;
+      }
+    }
+  }
+  return { tracking: s.tracking, pdf: pdf.getUrl(), superseded: renamed, sheetRow: row };
 }
 
 function makePdfBlob_(folder, abbr, s, draftNote) {
