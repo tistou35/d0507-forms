@@ -980,14 +980,20 @@
         const zoneRank = (rk, row) => Object.keys(rk.zones || {}).indexOf(rkZone(rk, row[rk.rowKey], row[rk.colKey]));
         const rkOneCell = (row, ri) => {
           const key = f.k + ':' + ri;
+          /* needs — ชุดนี้กดได้เมื่อช่องที่ระบุในแถวมีข้อความแล้ว
+             (② หลังมาตรการ ประเมินได้เมื่อเขียนมาตรการลดความเสี่ยงแล้วเท่านั้น) */
+          const ok = r => !r.needs || String(row[r.needs] == null ? '' : row[r.needs]).trim() !== '';
           let mode = this._rkMode[key];
-          if (mode == null) mode = rks.findIndex(r => !row[r.level]);
-          if (mode < 0 || mode >= rks.length) mode = 0;
+          if (mode == null) mode = rks.findIndex(r => !row[r.level] && ok(r));
+          if (mode < 0 || mode >= rks.length || !ok(rks[mode])) mode = 0;
           const base = rks[0];
           let g = `<div class="fk-trk fk-trk1">`;
           if (!ro) g += `<div class="fk-trk-mode" role="group">` + rks.map((r, i) =>
             `<button type="button" class="fb sm mk${i}${i === mode ? ' on' : ''}" data-rkmode="${esc(f.k)}" data-tr="${ri}"
-              data-rki="${i}" aria-pressed="${i === mode}">${esc(L(r.mark, this.lang) || String(i + 1))} ${esc(L(r.tag, this.lang) || '')}</button>`).join('') + `</div>`;
+              data-rki="${i}" aria-pressed="${i === mode}"${ok(r) ? '' : ` disabled title="${esc(L(r.needsMsg, this.lang) || '')}"`}>${
+              esc(L(r.mark, this.lang) || String(i + 1))} ${esc(L(r.tag, this.lang) || '')}</button>`).join('') + `</div>`
+            + rks.filter(r => !ok(r) && r.needsMsg).map(r =>
+              `<p class="fk-trk-need" data-need="${esc(f.k)}:${ri}">${esc(L(r.needsMsg, this.lang))}</p>`).join('');
           g += `<table><thead><tr><th></th>`
             + (base.cols || []).map(c => `<th title="${esc(L(c.n, this.lang) || '')}">${esc(c.v)}</th>`).join('')
             + `</tr></thead><tbody>`;
@@ -1015,6 +1021,8 @@
             return `<span class="fk-trk-out z-${esc(zn.cls || z)}"><b>${esc(m)} ${esc(String(row[r.rowKey]) + row[r.colKey])}</b> ${esc(L(zn.n, this.lang))}</span>`;
           });
           g += `<p class="fk-trk-pair">${parts.join(' <span class="ar">→</span> ')}</p>`;
+          rks.forEach(r => { if (!ok(r) && row[r.level] && r.needsMsg)
+            g += `<p class="fk-soft">${esc(L(r.tag, this.lang) || '')} ${esc(String(row[r.level]))} — ${esc(L(r.needsMsg, this.lang))}</p>`; });
           /* หลังมาตรการสูงกว่าก่อน — เป็นไปได้น้อยมาก น่าจะกดผิดชุด เตือนแต่ไม่ห้ามส่ง */
           for (let i = 1; i < rks.length; i++) {
             const a = zoneRank(rks[i - 1], row), b = zoneRank(rks[i], row);
@@ -1034,6 +1042,9 @@
           if (c.type === 'select') return `<td><select data-tk="${esc(f.k)}" data-tr="${ri}" data-tc="${esc(c.k)}"${ro ? ' disabled' : ''}>${
             (c.opt || []).map(o => { const ov = typeof o === 'object' ? o.v : o, on = typeof o === 'object' ? L(o.n, this.lang) : o;
               return `<option value="${esc(ov)}"${String(cv) === String(ov) ? ' selected' : ''}>${esc(on || '')}</option>`; }).join('')}</select></td>`;
+          /* textarea — คำบรรยายยาวเป็นย่อหน้า (MOC อันตราย · มาตรการ) สูงเท่าตารางสีในแถว */
+          if (c.type === 'textarea') return `<td class="fk-tta"><textarea data-tk="${esc(f.k)}" data-tr="${ri}" data-tc="${esc(c.k)}"
+            rows="4"${ro ? ' disabled' : ''}>${esc(cv)}</textarea></td>`;
           const t = ['number', 'date', 'time'].includes(c.type) ? c.type : 'text';
           return `<td><input type="${t}" data-tk="${esc(f.k)}" data-tr="${ri}" data-tc="${esc(c.k)}"
             value="${esc(cv)}"${ro ? ' disabled' : ''}></td>`;
@@ -1409,7 +1420,8 @@
           const sets = riskSets(f), i = sets.indexOf(rk), nx = sets[i + 1];
           self._rkMode = self._rkMode || {};
           const live = sets.filter(r => evalCond(r.showIf, self.ctx()));
-          if (nx && live.indexOf(nx) >= 0 && !row[nx.level]) self._rkMode[k + ':' + ri] = live.indexOf(nx);
+          const met = !nx || !nx.needs || String(row[nx.needs] == null ? '' : row[nx.needs]).trim() !== '';
+          if (nx && met && live.indexOf(nx) >= 0 && !row[nx.level]) self._rkMode[k + ':' + ri] = live.indexOf(nx);
         }
         self.set(k, arr); rerender();
       }));
@@ -1421,14 +1433,29 @@
       }));
 
     // ตารางแถวซ้ำ — เขียนค่าลงช่องโดยไม่ rerender ระหว่างพิมพ์ กัน focus หลุดเหมือน mask
-    el.querySelectorAll('input[data-tk],select[data-tk]').forEach(i =>
+    el.querySelectorAll('input[data-tk],select[data-tk],textarea[data-tk]').forEach(i => {
       i.addEventListener('change', () => {
         const k = i.dataset.tk, ri = Number(i.dataset.tr);
         const f = self.fields[k] || {};
         const arr = tableRows(f, self.data[k]).map(r => Object.assign({}, r));
         arr[ri][i.dataset.tc] = i.type === 'number' ? Number(i.value) : i.value;
         self.set(k, arr); rerender();
-      }));
+      });
+      /* ช่องที่ชุดตารางสีรออยู่ (needs) — เปิดปุ่ม ② ทันทีที่พิมพ์ ไม่รอ blur
+         ถ้ารอ change แล้ว rerender ตอนกดปุ่ม ② การกดครั้งแรกจะหายไปกับ DOM เก่า */
+      if (i.tagName !== 'TEXTAREA') return;
+      i.addEventListener('input', () => {
+        const k = i.dataset.tk, ri = i.dataset.tr, f = self.fields[k] || {};
+        if (!f.riskOne) return;
+        const has = i.value.trim() !== '';
+        riskSets(f).forEach((r, ix) => {
+          if (r.needs !== i.dataset.tc) return;
+          el.querySelectorAll(`button[data-rkmode="${k}"][data-tr="${ri}"][data-rki="${ix}"]`)
+            .forEach(b => { b.disabled = !has; b.title = has ? '' : (L(r.needsMsg, self.lang) || ''); });
+          el.querySelectorAll(`[data-need="${k}:${ri}"]`).forEach(p => { p.hidden = has; });
+        });
+      });
+    });
 
     el.querySelectorAll('[data-tadd]').forEach(b =>
       b.addEventListener('click', () => {

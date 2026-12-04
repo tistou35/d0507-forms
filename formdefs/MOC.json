@@ -275,8 +275,8 @@
      "cols": [
       {
        "k": "hazard",
-       "type": "text",
-       "w": "24%",
+       "type": "textarea",
+       "w": "40%",
        "label": {
         "th": "อันตราย / ความเสี่ยง",
         "en": "Hazard / risk"
@@ -317,8 +317,8 @@
       },
       {
        "k": "mitigation",
-       "type": "text",
-       "w": "30%",
+       "type": "textarea",
+       "w": "40%",
        "label": {
         "th": "มาตรการลดความเสี่ยง",
         "en": "Mitigation measure"
@@ -719,6 +719,11 @@
        "worse": {
         "th": "ระดับหลังมาตรการสูงกว่าก่อนมาตรการ — ตรวจว่ากดถูกชุด (① ก่อน · ② หลัง)",
         "en": "Residual risk is higher than initial — check that the right set (① initial · ② residual) was clicked."
+       },
+       "needs": "mitigation",
+       "needsMsg": {
+        "th": "② กดได้เมื่อกรอกมาตรการลดความเสี่ยงแล้ว",
+        "en": "② opens once the mitigation measure is filled in"
        }
       }
      ],

@@ -609,6 +609,13 @@ footer{text-align:center;color:var(--g-400);font-size:12px;padding:20px}
 .fk-trk-pair{font-size:11.5px;margin:4px 0 0;text-align:center;line-height:1.8}
 .fk-trk1 .fk-trk-pair .fk-trk-out{display:inline-block;margin:0}
 .fk-trk-pair .ar{color:var(--g-500);font-weight:600}
+.fk-trk-mode .fb:disabled{opacity:.45;cursor:not-allowed}
+.fk-trk-need{font-size:11px;color:var(--g-500);text-align:center;margin:0 0 4px}
+/* คำบรรยายเป็นย่อหน้าในตาราง — สูงเท่าตารางสีของแถว กว้างแบ่งที่เหลือของหน้า */
+.fk-tbl td.fk-tta{height:1px;vertical-align:top;padding:4px}
+.fk-tbl textarea{width:100%;height:100%;min-height:150px;box-sizing:border-box;resize:vertical;
+  padding:8px;font:inherit;font-size:13px;line-height:1.5;border:1px solid var(--g-200);border-radius:4px;background:var(--bg-card)}
+.fk-tbl textarea:focus{border-color:var(--sky-500);outline:none}
 
 .fk-tbl .fk-trm button{padding:2px 8px;line-height:1.4;color:var(--g-400)}
 .fk-tbl .fk-trm button:hover{color:var(--red-500)}
