@@ -707,6 +707,7 @@ function makePdfBlob_(folder, abbr, s, draftNote) {
     });
     overflowNote_(b, data);
     dropEmptyRows_(b);
+    dropEmptyComments_(b);
     doc.saveAndClose();
     blob = copy.getAs('application/pdf').setName(name);
     copy.setTrashed(true);
@@ -1079,6 +1080,42 @@ function dropEmptyRows_(body) {
   if (gone) Logger.log('ลบแถวว่างในเอกสาร %s แถว', gone);
 }
 
+
+/**
+ * บล็อกต่อท้ายเอกสาร (APPROVAL / ADDITIONAL) — แถว "Comment / ความเห็น" ที่ไม่มีใครเขียน
+ * ไม่ใช่ข้อมูล ตัดทิ้ง ถ้าตารางไม่เหลือแถวเลย ตัดหัวบล็อกด้วย
+ * ของจริง: DRF-20261204-QLRN ลายเซ็นย้ายเข้าช่องของกระดาษแล้ว บล็อกท้ายเหลือแต่ความเห็นว่างสองแถว
+ * ซึ่งล้นไปเป็นหน้า 3 อยู่คนเดียว ส่วนหัวบล็อกค้างที่ท้ายหน้า 2
+ * แถวอื่น (ลายเซ็น วันที่) คงไว้แม้ว่าง — ช่องลงนามที่ว่างบอกว่าใครยังไม่ได้ลงนาม
+ */
+function dropEmptyComments_(body) {
+  for (var i = body.getNumChildren() - 1; i >= 1; i--) {
+    var ch = body.getChild(i);
+    if (ch.getType() !== DocumentApp.ElementType.TABLE) continue;
+    var head = body.getChild(i - 1);
+    if (head.getType() !== DocumentApp.ElementType.PARAGRAPH) continue;
+    var ht = head.asParagraph().getText().trim();
+    if (ht !== 'APPROVAL / การอนุมัติ' && ht !== 'ADDITIONAL / เพิ่มเติม') continue;
+    var tb = ch.asTable();
+    for (var r = tb.getNumRows() - 1; r >= 0; r--) {
+      var row = tb.getRow(r);
+      if (row.getNumCells() < 2) continue;
+      if (!/^Comment\b/i.test(row.getCell(0).getText().trim())) continue;
+      if (row.getCell(1).getText().replace(/\s/g, '') !== '') continue;
+      if (tb.getNumRows() > 1) tb.removeRow(r);
+      else {
+        try {
+          tb.removeFromParent();
+          head.removeFromParent();
+          var gap = body.getChild(i - 2);
+          if (gap && gap.getType() === DocumentApp.ElementType.PARAGRAPH && !gap.asParagraph().getText().trim()
+              && i - 2 < body.getNumChildren() - 1) gap.removeFromParent();
+        } catch (e) { Logger.log('dropEmptyComments_: ' + e); }
+        break;
+      }
+    }
+  }
+}
 
 /**
  * เตือนเมื่อข้อมูลมีมากกว่าที่กระดาษรองรับ
