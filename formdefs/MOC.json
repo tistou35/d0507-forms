@@ -288,7 +288,7 @@
        "w": "12%",
        "label": {
         "th": "โอกาสเกิดก่อนมาตรการ (1–5)",
-        "en": "Likelihood"
+        "en": "Initial L (1–5)"
        },
        "noText": true
       },
@@ -298,7 +298,7 @@
        "w": "12%",
        "label": {
         "th": "ความรุนแรงก่อนมาตรการ (A–E)",
-        "en": "Severity"
+        "en": "Initial S (A–E)"
        },
        "noText": true
       },
@@ -308,7 +308,7 @@
        "w": "13%",
        "label": {
         "th": "ระดับความเสี่ยงก่อนมาตรการ",
-        "en": "Initial risk level"
+        "en": "Initial Level"
        },
        "tag": {
         "th": "ก่อนมาตรการ",
@@ -330,7 +330,7 @@
        "w": "8%",
        "label": {
         "th": "โอกาสเกิดหลังมาตรการ (1–5)",
-        "en": "Residual likelihood"
+        "en": "Residual L (1–5)"
        },
        "noText": true,
        "showIf": "formRev != 00"
@@ -341,7 +341,7 @@
        "w": "8%",
        "label": {
         "th": "ความรุนแรงหลังมาตรการ (A–E)",
-        "en": "Residual severity"
+        "en": "Residual S (A–E)"
        },
        "noText": true,
        "showIf": "formRev != 00"
@@ -352,7 +352,7 @@
        "w": "8%",
        "label": {
         "th": "ระดับความเสี่ยงหลังมาตรการ",
-        "en": "Residual risk level"
+        "en": "Residual Level"
        },
        "tag": {
         "th": "หลังมาตรการ",

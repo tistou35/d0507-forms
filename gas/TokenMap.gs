@@ -2414,15 +2414,15 @@ var TOKEN_MAP = {
           },
           {
             "k": "likelihood",
-            "head": "Likelihood"
+            "head": "Initial L (1–5)"
           },
           {
             "k": "severity",
-            "head": "Severity"
+            "head": "Initial S (A–E)"
           },
           {
             "k": "level",
-            "head": "Initial risk level"
+            "head": "Initial Level"
           },
           {
             "k": "mitigation",
@@ -2430,15 +2430,15 @@ var TOKEN_MAP = {
           },
           {
             "k": "likelihood2",
-            "head": "Residual likelihood"
+            "head": "Residual L (1–5)"
           },
           {
             "k": "severity2",
-            "head": "Residual severity"
+            "head": "Residual S (A–E)"
           },
           {
             "k": "level2",
-            "head": "Residual risk level"
+            "head": "Residual Level"
           }
         ],
         "grow": true
