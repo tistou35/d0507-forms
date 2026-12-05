@@ -2503,6 +2503,10 @@ var TOKEN_MAP = {
           {
             "k": "status",
             "head": "Status"
+          },
+          {
+            "k": "evidence",
+            "head": "Closure evidence (ref.) / Date closed"
           }
         ],
         "grow": true
@@ -2528,6 +2532,18 @@ var TOKEN_MAP = {
         "tok": "{{acmComment}}",
         "label": "Accountable Manager comment",
         "labelTh": "ความเห็นผู้จัดการฝ่ายรับผิดชอบ",
+        "sign": false
+      },
+      {
+        "tok": "{{smcComment}}",
+        "label": "Closure comment (Safety Manager)",
+        "labelTh": "ความเห็นการปิดงาน (ผู้จัดการนิรภัย)",
+        "sign": false
+      },
+      {
+        "tok": "{{cmmcComment}}",
+        "label": "Closure verification comment (CMM)",
+        "labelTh": "ความเห็นการตรวจรับการปิดงาน (CMM)",
         "sign": false
       }
     ],
@@ -2562,6 +2578,22 @@ var TOKEN_MAP = {
           "{{acmName}}",
           "{{sig_acmSign}}",
           "{{acmDate}}"
+        ]
+      },
+      {
+        "label": "Closure confirmed by (Safety Manager)",
+        "toks": [
+          "{{smcName}}",
+          "{{sig_smcSign}}",
+          "{{smcDate}}"
+        ]
+      },
+      {
+        "label": "Closure verified by (Compliance Monitoring Manager)",
+        "toks": [
+          "{{cmmcName}}",
+          "{{sig_cmmcSign}}",
+          "{{cmmcDate}}"
         ]
       }
     ]

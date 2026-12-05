@@ -539,6 +539,21 @@
         if (need && empty) miss.push({ k: f.k, label: this.labelOf(f) });
       }
     }
+    /* คอลัมน์บังคับของฝ่ายนี้ในตารางของฝ่ายอื่น (MOC: หลักฐานการปิดงาน) — ทุกแถวที่มีรายการต้องเติม
+       ตารางทั้งตารางไม่ได้อยู่ในส่วนของฝ่ายนี้ วนข้างบนจึงไม่ได้ตรวจ */
+    if (this.party) for (const s of secs || this.def.sections || []) {
+      if (s.party === this.party || !evalCond(s.showIf, ctx)) continue;
+      for (const f of s.fields || []) {
+        if (f.type !== 'table' || !evalCond(f.showIf, ctx)) continue;
+        const rows = Array.isArray(this.data[f.k]) ? this.data[f.k] : [];
+        for (const c of f.cols || []) {
+          if (c.party !== this.party || !c.req) continue;
+          const blank = (r, k) => String(r[k] == null ? '' : r[k]).trim() === '';
+          const n = rows.filter(r => r && (f.cols || []).some(x => !x.party && !blank(r, x.k)) && blank(r, c.k)).length;
+          if (n) miss.push({ k: f.k, label: this.labelOf(f) + ' — ' + L(c.label, this.lang) + ' (' + n + ')' });
+        }
+      }
+    }
     return miss;
   };
 
@@ -926,7 +941,14 @@
           .reduce((a, r) => a.concat([r.rowKey, r.colKey, r.level]), []);
         const rkOf = k => rks.find(r => [r.rowKey, r.colKey, r.level].indexOf(k) >= 0) || null;
         const rkFirst = r => cols.map(c => c.k).find(k => [r.rowKey, r.colKey, r.level].indexOf(k) >= 0);
-        const vcols = cols.filter(c => hidden.indexOf(c.k) < 0);
+        /* คอลัมน์ของอีกฝ่าย (party) — MOC Rev 01: หลักฐานการปิดงานในแผนการดำเนินการ
+           ผู้จัดการนิรภัยเติมตอนปิดงาน หลัง ACM อนุมัติแล้ว ทั้งที่ตารางเป็นของผู้เสนอ
+           ฝ่ายอื่นเห็นคอลัมน์นี้แบบอ่านอย่างเดียว และซ่อนไว้ระหว่างที่ยังไม่มีใครเติม
+           ผู้เสนอจะได้ไม่เห็นช่องว่างที่ชวนให้เข้าใจว่าต้องกรอกตอนส่ง */
+        const colMine = c => !this.readonly && !!this.party && c.party === this.party;
+        const colRo = c => c.party ? !colMine(c) : ro;
+        const vcols = cols.filter(c => hidden.indexOf(c.k) < 0)
+          .filter(c => !c.party || colMine(c) || (Array.isArray(v) && v.some(r => r && String(r[c.k] == null ? '' : r[c.k]).trim() !== '')));
         /* riskOne — ทุกชุดใช้ตารางสีตารางเดียวในแถว (MOC Rev 01) กรอบของแต่ละชุดคนละแบบ
            มีเลข ①② ในช่องด้วย เพราะพื้นช่องเป็นสีอยู่แล้ว สีกรอบอย่างเดียวกลืนและคนตาบอดสีอ่านไม่ได้
            ปุ่มเหนือตารางบอกว่ากำลังกดชุดไหน ค่ายังเก็บแยกชุดละสามคอลัมน์เหมือนเดิม กระดาษไม่ต้องเปลี่ยน */
@@ -1038,16 +1060,19 @@
           if (rk && c.k === rkFirst(rk)) return rkCell(rk, riskSets(f).indexOf(rk), row, ri);
           if (rk) return '';
           const cv = row[c.k] == null ? '' : row[c.k];
+          const cro = colRo(c);
           /* select — ค่าที่ต้องเลือกจากรายการ (MRF: ภารกิจ D0507 / BSC) พิมพ์เองแล้วสะกดต่างจะคิดเงินผิดภารกิจ */
-          if (c.type === 'select') return `<td><select data-tk="${esc(f.k)}" data-tr="${ri}" data-tc="${esc(c.k)}"${ro ? ' disabled' : ''}>${
+          if (c.type === 'select') return `<td><select data-tk="${esc(f.k)}" data-tr="${ri}" data-tc="${esc(c.k)}"${cro ? ' disabled' : ''}>${
             (c.opt || []).map(o => { const ov = typeof o === 'object' ? o.v : o, on = typeof o === 'object' ? L(o.n, this.lang) : o;
               return `<option value="${esc(ov)}"${String(cv) === String(ov) ? ' selected' : ''}>${esc(on || '')}</option>`; }).join('')}</select></td>`;
           /* textarea — คำบรรยายยาวเป็นย่อหน้า (MOC อันตราย · มาตรการ) สูงเท่าตารางสีในแถว */
           if (c.type === 'textarea') return `<td class="fk-tta"><textarea data-tk="${esc(f.k)}" data-tr="${ri}" data-tc="${esc(c.k)}"
-            rows="4"${ro ? ' disabled' : ''}>${esc(cv)}</textarea></td>`;
+            rows="4"${cro ? ' disabled' : ''}>${esc(cv)}</textarea></td>`;
           const t = ['number', 'date', 'time'].includes(c.type) ? c.type : 'text';
+          /* แถวที่ไม่มีรายการ ไม่ต้องให้ฝ่ายที่เติมคอลัมน์ของตัวเองเขียน — ไม่มีการดำเนินการให้ปิด */
+          const empty = c.party && !cro && !cols.some(x => !x.party && String(row[x.k] == null ? '' : row[x.k]).trim() !== '');
           return `<td><input type="${t}" data-tk="${esc(f.k)}" data-tr="${ri}" data-tc="${esc(c.k)}"
-            value="${esc(cv)}"${ro ? ' disabled' : ''}></td>`;
+            value="${esc(cv)}"${cro || empty ? ' disabled' : ''}${c.ph ? ` placeholder="${esc(L(c.ph, this.lang))}"` : ''}></td>`;
         }).join('')}${ro ? '' : `<td class="fk-trm"><button type="button" class="fb sm"
             data-tdel="${esc(f.k)}" data-tr="${ri}"
             aria-label="${esc(T('rowDel', this.lang))} ${ri + 1}">×</button></td>`}</tr>`).join('');

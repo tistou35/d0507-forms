@@ -68,6 +68,22 @@
     "en": "Accountable Manager"
    },
    "auth": "role:mgt"
+  },
+  {
+   "k": "smc",
+   "n": {
+    "th": "ผู้จัดการนิรภัย — ยืนยันการปิดงาน",
+    "en": "Safety Manager — closure confirmation"
+   },
+   "auth": "role:mgt"
+  },
+  {
+   "k": "cmmc",
+   "n": {
+    "th": "CMM — ตรวจรับการปิดงาน",
+    "en": "CMM — closure verification"
+   },
+   "auth": "role:mgt"
   }
  ],
  "sections": [
@@ -1012,7 +1028,7 @@
       {
        "k": "action",
        "type": "text",
-       "w": "38%",
+       "w": "30%",
        "label": {
         "th": "การดำเนินการ / ขั้นตอน",
         "en": "Action / step"
@@ -1021,7 +1037,7 @@
       {
        "k": "owner",
        "type": "text",
-       "w": "24%",
+       "w": "18%",
        "label": {
         "th": "ผู้รับผิดชอบ",
         "en": "Responsible person"
@@ -1030,7 +1046,7 @@
       {
        "k": "target",
        "type": "date",
-       "w": "20%",
+       "w": "14%",
        "label": {
         "th": "กำหนดเสร็จ",
         "en": "Target date"
@@ -1039,13 +1055,32 @@
       {
        "k": "status",
        "type": "text",
-       "w": "18%",
+       "w": "12%",
        "label": {
         "th": "สถานะ",
         "en": "Status"
        }
+      },
+      {
+       "k": "evidence",
+       "type": "text",
+       "w": "26%",
+       "party": "smc",
+       "req": true,
+       "label": {
+        "th": "หลักฐานการปิดงาน (อ้างอิง) / วันที่ปิด",
+        "en": "Closure evidence (ref.) / Date closed"
+       },
+       "ph": {
+        "th": "เช่น DRF-20261204-6T6Y · 10 DEC 2026",
+        "en": "e.g. DRF-20261204-6T6Y · 10 DEC 2026"
+       }
       }
-     ]
+     ],
+     "hint": {
+      "th": "คอลัมน์หลักฐานการปิดงานเติมโดยผู้จัดการนิรภัยตอนปิดงาน หลังผู้จัดการฝ่ายรับผิดชอบอนุมัติและดำเนินการครบแล้ว — ผู้เสนอไม่ต้องกรอก",
+      "en": "The closure-evidence column is filled by the Safety Manager at closure, after Accountable Manager approval and once the actions are done — the submitter leaves it blank."
+     }
     },
     {
      "k": "subSign",
@@ -1204,6 +1239,132 @@
      }
     }
    ]
+  },
+  {
+   "k": "10",
+   "tab": "T4",
+   "party": "smc",
+   "hideOthers": true,
+   "title": {
+    "th": "ยืนยันการปิดงาน — ผู้จัดการนิรภัย",
+    "en": "Closure confirmation — Safety Manager"
+   },
+   "fields": [
+    {
+     "k": "smcNote",
+     "type": "static",
+     "text": {
+      "th": "ปิดงานเมื่อดำเนินการตามแผนครบทุกข้อแล้ว — เติมหลักฐานการปิดงาน (เลขที่อ้างอิง / วันที่ปิด) ในคอลัมน์สุดท้ายของแผนการดำเนินการ (ส่วนที่ 7) ให้ครบทุกแถว แล้วยืนยันความเสี่ยงหลังมาตรการ (OMM 4.10.2) · ยังไม่ครบ ไม่ต้องกดยืนยัน งานจะรออยู่ในคิว",
+      "en": "Close the MoC only when every action in the plan is done — record the closure evidence (reference / date closed) in the last column of the implementation plan (Section 7) for every row, then confirm the residual risk (OMM 4.10.2). If not all done yet, leave the task in the queue."
+     }
+    },
+    {
+     "k": "smcResidual",
+     "type": "check",
+     "req": true,
+     "label": {
+      "th": "ยืนยันว่ามาตรการทุกข้อดำเนินการแล้ว และความเสี่ยงหลังมาตรการเป็นไปตามที่ประเมินไว้ในส่วนที่ 3",
+      "en": "I confirm every mitigation has been implemented and the residual risk is as assessed in Section 3"
+     },
+     "noPaper": true
+    },
+    {
+     "k": "smcName",
+     "type": "text",
+     "req": true,
+     "half": true,
+     "label": {
+      "th": "ชื่อผู้จัดการนิรภัย",
+      "en": "Safety Manager name"
+     }
+    },
+    {
+     "k": "smcDate",
+     "type": "date",
+     "req": true,
+     "half": true,
+     "label": {
+      "th": "วันที่ยืนยันการปิดงาน",
+      "en": "Date closure confirmed"
+     }
+    },
+    {
+     "k": "smcComment",
+     "type": "textarea",
+     "label": {
+      "th": "ความเห็นการปิดงาน (ผู้จัดการนิรภัย)",
+      "en": "Closure comment (Safety Manager)"
+     }
+    },
+    {
+     "k": "smcSign",
+     "type": "sign",
+     "req": true,
+     "label": {
+      "th": "ลายเซ็นผู้จัดการนิรภัย",
+      "en": "Safety Manager signature"
+     }
+    }
+   ]
+  },
+  {
+   "k": "11",
+   "tab": "T4",
+   "party": "cmmc",
+   "hideOthers": true,
+   "title": {
+    "th": "ตรวจรับการปิดงาน — ผู้จัดการติดตามการปฏิบัติตาม (CMM)",
+    "en": "Closure verification — Compliance Monitoring Manager"
+   },
+   "fields": [
+    {
+     "k": "cmmcVerified",
+     "type": "check",
+     "req": true,
+     "label": {
+      "th": "ตรวจหลักฐานการปิดงานของทุกการดำเนินการในส่วนที่ 7 แล้ว",
+      "en": "I have verified the closure evidence for every action in Section 7"
+     },
+     "noPaper": true
+    },
+    {
+     "k": "cmmcName",
+     "type": "text",
+     "req": true,
+     "half": true,
+     "label": {
+      "th": "ชื่อผู้ตรวจรับ",
+      "en": "Verifier name"
+     }
+    },
+    {
+     "k": "cmmcDate",
+     "type": "date",
+     "req": true,
+     "half": true,
+     "label": {
+      "th": "วันที่ตรวจรับการปิดงาน",
+      "en": "Date closure verified"
+     }
+    },
+    {
+     "k": "cmmcComment",
+     "type": "textarea",
+     "label": {
+      "th": "ความเห็นการตรวจรับการปิดงาน (CMM)",
+      "en": "Closure verification comment (CMM)"
+     }
+    },
+    {
+     "k": "cmmcSign",
+     "type": "sign",
+     "req": true,
+     "label": {
+      "th": "ลายเซ็นผู้ตรวจรับ",
+      "en": "Verifier signature"
+     }
+    }
+   ]
   }
  ],
  "gates": [
@@ -1272,11 +1433,29 @@
    "pool": "ACM",
    "canDelegate": true,
    "slaDays": 7
+  },
+  {
+   "step": 5,
+   "party": "smc",
+   "sign": true,
+   "assignedBy": "later",
+   "pool": "SM",
+   "canDelegate": true,
+   "closure": true
+  },
+  {
+   "step": 6,
+   "party": "cmmc",
+   "sign": true,
+   "assignedBy": "later",
+   "pool": "CMM",
+   "canDelegate": true,
+   "closure": true
   }
  ],
  "export": {
   "docx": "D-0507-MOC-001.docx",
   "lockUntilComplete": true
  },
- "_why_route": "กระดาษ MOC: Prepared → Reviewed (Content/Compliance) → Reviewed (Safety) → Approved (ACM) · OMM ส่วนที่ 4 (p.4-57) · 5.2.4"
+ "_why_route": "กระดาษ MOC: Prepared → Reviewed (Content/Compliance) → Reviewed (Safety) → Approved (ACM) · OMM ส่วนที่ 4 (p.4-57) · 5.2.4 · Rev 01 (05 DEC 2026): ขั้น 5–6 ปิดงานหลัง ACM อนุมัติ — SM ยืนยันความเสี่ยงหลังมาตรการและเติมหลักฐานการปิดงาน แล้ว CMM ตรวจรับ (OMM 4.10.2 ตาม DRF-20261204-6T6Y · CAAT Audit 19698 Finding 2) ไม่มี slaDays เพราะรอการดำเนินการจริง ใบออก PDF ฉบับสมบูรณ์เมื่อ CMM ตรวจรับแล้ว"
 }

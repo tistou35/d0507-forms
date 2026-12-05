@@ -602,6 +602,7 @@ function subPdf_(body) {
   }
   var note = s.status === 'complete' ? 'COPY GENERATED ON REQUEST — the issued PDF was not found in the form folder'
     : s.status === 'rejected' ? 'NOT APPROVED — not a controlled record'
+    : s.closurePending ? 'APPROVED — CLOSURE PENDING' + (s.step ? ' (awaiting step ' + s.step + (s.assignTo ? ' · ' + s.assignTo : '') + ')' : '') + ' — the final record issues after closure is verified'
     : 'DRAFT — NOT YET APPROVED' + (s.step ? ' (awaiting step ' + s.step + (s.assignTo ? ' · ' + s.assignTo : '') + ')' : '') + ' — not a controlled record';
   var blob = makePdfBlob_(folder, abbr, s, note);
   return { final: false, name: s.tracking + ' (draft).pdf', bytes: Utilities.base64Encode(blob.getBytes()) };

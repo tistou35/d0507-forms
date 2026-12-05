@@ -289,6 +289,11 @@ def build(abbr, verbose=False):
         # pull = ปุ่มดึงข้อมูลจากระบบอื่น (MRF ← Flight Logs) ก็ไม่ใช่ช่องเก็บข้อมูลเช่นกัน
         if f.get('type') in ('static', 'grid', 'scan', 'pull'):
             continue
+        # noPaper = ช่องที่มีเฉพาะบนจอ ไม่มีที่ลงบนกระดาษ (MOC ช่องติ๊กยืนยันการปิดงาน — บนกระดาษ
+        # การลงนามในแถว Closure confirmed / verified คือการยืนยัน) ถ้านับเป็น ☐ จำนวนช่องติ๊ก
+        # จะเกินกระดาษ แล้วตัววางไม่ติ๊กสักช่องทั้งใบ
+        if f.get('noPaper'):
+            continue
         tok = '{{sig_%s}}' % f['k'] if f.get('type') == 'sign' else '{{%s}}' % f['k']
 
         # ไฟล์แนบไม่ใช่ช่องบนกระดาษ — ห้ามเอาไปจับคู่กับป้ายใด ๆ

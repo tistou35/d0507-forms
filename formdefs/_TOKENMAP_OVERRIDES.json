@@ -600,7 +600,7 @@
   "_why_score": "คะแนนรวมเป็นค่าคำนวณ ไม่ใช่ช่องในนิยามฟอร์ม ตัวจับคู่จึงไม่เคยวาง — PDF ของ FRAE ไม่เคยพิมพ์คะแนนรวมเลย (พบตอนออก Rev 01 · 27 OCT 2026)"
  },
  "MOC": {
-  "_note": "กระดาษ MOC เป็นตารางเดียวทั้งใบ · SECTION 8 มีแถวลงนามครบสี่ฝ่าย (Role | Name & Position | Signature | Date) · ตารางความเสี่ยงใช้ Risk Tolerability Matrix ของ OMM — ค่าที่ลงช่องคือ 1–5 · A–E · รหัสช่อง เช่น 4C",
+  "_note": "กระดาษ MOC เป็นตารางเดียวทั้งใบ · SECTION 8 มีแถวลงนามครบสี่ฝ่าย (Role | Name & Position | Signature | Date) · ตารางความเสี่ยงใช้ Risk Tolerability Matrix ของ OMM — ค่าที่ลงช่องคือ 1–5 · A–E · รหัสช่อง เช่น 4C · Rev 01 (05 DEC 2026): แผนการดำเนินการมีคอลัมน์ที่หก Closure Evidence (ref.) / Date Closed และ SECTION 8 มีแถวปิดงานสองแถว (SM ยืนยัน · CMM ตรวจรับ)",
   "rowFill": {
    "Prepared by": [
     "{{subBy}}",
@@ -621,6 +621,16 @@
     "{{acmName}}",
     "{{sig_acmSign}}",
     "{{acmDate}}"
+   ],
+   "Closure confirmed by (Safety Manager)": [
+    "{{smcName}}",
+    "{{sig_smcSign}}",
+    "{{smcDate}}"
+   ],
+   "Closure verified by (Compliance Monitoring Manager)": [
+    "{{cmmcName}}",
+    "{{sig_cmmcSign}}",
+    "{{cmmcDate}}"
    ]
   },
   "tableRows": {

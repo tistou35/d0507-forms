@@ -47,7 +47,7 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--g-100);display:flex;gap:
 const REG=@@REG@@, DEFS=@@DEFS@@, A=D0507;
 const qs=new URLSearchParams(location.search);
 const TASKID=qs.get('t')||'';
-let TASK=null, SUB=null, SUBREF=null, DEF=null, F=null, FK=null, DIR=[], PICK='', REV=null, STEPNO=2;
+let TASK=null, SUB=null, SUBREF=null, DEF=null, F=null, FK=null, DIR=[], PICK='', REV=null, STEPNO=2, CLOSURE=false;
 
 A.reg = REG;
 A.initAuth(@@FBCFG@@, boot);
@@ -106,6 +106,10 @@ async function boot(){
     const CUR=(DEF.route||[]).map((r,i)=>Object.assign({step:i+1},r)).find(r=>r.step===(TASK.step||2))
            || (DEF.route||[])[1] || {};
     STEPNO=CUR.step||2;
+    /* ขั้นปิดงาน (closure) — เกิดหลังผู้อนุมัติขั้นสุดท้ายอนุมัติแล้ว (MOC: SM ยืนยัน · CMM ตรวจรับ)
+       ไม่มีปุ่มไม่อนุมัติ เพราะจะกลายเป็นใบ "ไม่อนุมัติ" ทั้งที่ ACM อนุมัติไปแล้ว
+       ยังปิดงานไม่ได้ = ไม่กดยืนยัน งานรอในคิวจนกว่าจะดำเนินการครบ */
+    CLOSURE=!!CUR.closure;
     const party=CUR.party || (DEF.parties||[])[1]?.k;
     FK=new FormKit(DEF,{party:party,lang:A.lang,data:SUB.data||{},meta:{formRev:SUB.rev||'00'},onChange:()=>paint(),
     upload:async f=>{const r=await A.gas('attach',Object.assign({code:DEF.code},f));
@@ -153,16 +157,18 @@ function paint(){
     (miss.length?`<div class="warn" style="margin:14px 0">${A.esc(A.t('incomplete'))}:
        ${A.esc(miss.map(m=>m.label).join(' · '))}</div>`:'')+
     `<div class="acts">
-      <button class="big ${miss.length||stop?'off':'pri'}" ${miss.length||stop?'disabled':''} id="ap">${A.esc(A.t('doApprove'))}</button>
+      <button class="big ${miss.length||stop?'off':'pri'}" ${miss.length||stop?'disabled':''} id="ap">${A.esc(CLOSURE?A.L(CLOSE_LBL):A.t('doApprove'))}</button>
       <button class="big sec" id="dg">${A.esc(A.t('doDelegate'))}</button>
-      <button class="big sec" id="rj">${A.esc(A.t('doReject'))}</button>
+      ${CLOSURE?'':`<button class="big sec" id="rj">${A.esc(A.t('doReject'))}</button>`}
       <a class="big sec" href="@@BASE@@queue/">${A.esc(A.t('backToQueue'))}</a></div>`;
 
   const ap=document.getElementById('ap');
   if(ap&&!ap.disabled) ap.addEventListener('click',e=>{e.preventDefault();confirmApprove();});
   document.getElementById('dg').addEventListener('click',e=>{e.preventDefault();delegateDlg();});
-  document.getElementById('rj').addEventListener('click',e=>{e.preventDefault();rejectDlg();});
+  const rj=document.getElementById('rj');
+  if(rj) rj.addEventListener('click',e=>{e.preventDefault();rejectDlg();});
 }
+const CLOSE_LBL={th:'ยืนยันการปิดงาน',en:'Confirm closure'};
 
 /* ── อนุมัติ ─────────────────────────────────────────────── */
 function confirmApprove(){
@@ -179,11 +185,11 @@ function confirmApprove(){
   }).join('');
   // ยังมีขั้นถัดไป = ไม่ได้บันทึกลงแฟ้มทันที แต่ส่งต่อให้ตำแหน่งของขั้นนั้น
   const nx=A.nextStep(DEF, FK.ctx(), STEPNO);
-  modal(A.t('confirmApprove'), nx ? A.L({th:'ผ่านขั้นนี้แล้วจะส่งต่อขั้นที่ '+nx.step+' (กองรอ '+nx.pool+') — ใบยังไม่จบจนกว่าขั้นสุดท้ายอนุมัติ',
+  modal(CLOSURE?A.L(CLOSE_LBL):A.t('confirmApprove'), nx ? A.L({th:'ผ่านขั้นนี้แล้วจะส่งต่อขั้นที่ '+nx.step+' (กองรอ '+nx.pool+') — ใบยังไม่จบจนกว่าขั้นสุดท้ายอนุมัติ',
                                          en:'Approving forwards the form to step '+nx.step+' ('+nx.pool+' pool); it is filed after the final step.'})
                                   : A.t('approveSub'), rows,
     `<button class="fb" value="cancel">${A.esc(A.t('goBack'))}</button>
-     <button class="big pri" id="okap" value="ok">${A.esc(A.t('doApprove'))}</button>`);
+     <button class="big pri" id="okap" value="ok">${A.esc(CLOSURE?A.L(CLOSE_LBL):A.t('doApprove'))}</button>`);
   document.getElementById('okap').addEventListener('click',e=>{e.preventDefault();dlg.close();doApprove();});
 }
 function shown(v,f){
@@ -308,6 +314,7 @@ async function finish(status,action,note){
       if(!nxt.pool) throw new Error('ขั้นที่ '+nxt.step+' ยังไม่ได้กำหนดตำแหน่งผู้รับ (pool) ในนิยามฟอร์ม');
       await SUBREF.update({
         status:'pending', step:nxt.step, assignTo:nxt.pool, assigneeUid:'',
+        closurePending:!!nxt.closure,   // อนุมัติครบแล้ว เหลือขั้นปิดงาน — ตัวส่งออกใช้ทำแถบ PDF ฉบับร่างให้ไม่เขียนว่ายังไม่อนุมัติ
         data:FK.visibleData(), computed:FK.computed(),
         signedBy:firebase.firestore.FieldValue.arrayUnion(me),
         chain:firebase.firestore.FieldValue.arrayUnion({
