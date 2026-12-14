@@ -49,11 +49,14 @@
 </style>
 </head><body>
 @@TOPBAR@@
-<main class="main" style="max-width:880px;margin:0 auto">
-  <div class="phead" id="phead"></div>
-  <div id="head"><p class="note">กำลังโหลด…</p></div>
-  <div id="status"></div>
-  <div id="doc"></div>
+<main class="main" id="mainw" style="max-width:880px;margin:0 auto">
+  <div class="maincol">
+    <div class="phead" id="phead"></div>
+    <div id="head"><p class="note">กำลังโหลด…</p></div>
+    <div id="status"></div>
+    <div id="doc"></div>
+  </div>
+  <aside class="sidecol" id="side" hidden></aside>
 </main>
 @@BOTNAV@@
 <footer>D-0507 Flight Training Co., Ltd. · Controlled Document System</footer>
@@ -181,6 +184,9 @@ async function load(){
   // ใช้ docSpec ตัวเดียวกับที่ส่งไปทำ PDF — หน้าจอกับกระดาษจึงเป็นเนื้อหาชุดเดียวกัน
   const FK=new FormKit(DEF,{readonly:true,lang:A.lang,data:S.data||{},meta:{formRev:S.rev||'00'}});
   const spec=FK.docSpec();
+  const side=document.getElementById('side');
+  FormKit.viewer(side, FK.attachItems(), {lang:A.lang});
+  document.getElementById('mainw').classList.toggle('withside', !side.hidden);
   document.getElementById('doc').innerHTML=`<div class="doc">`+
     spec.sections.map(sec=>`<h3>${esc(sec.title)}</h3>`+sec.rows.map(r=>
       `<div class="r"><span>${esc(r.label)}</span><b class="${r.value===''?'empty':''}">${

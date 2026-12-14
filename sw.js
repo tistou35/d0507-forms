@@ -5,16 +5,16 @@
 
    หน้า HTML ใช้เครือข่ายก่อนแล้วค่อยตกมาที่แคช — จะได้ไม่ค้างรุ่นเก่าเมื่อออนไลน์
    asset ใช้แคชก่อนเพราะติด ?v= อยู่แล้ว เปลี่ยนเนื้อไฟล์เมื่อไร URL เปลี่ยนตาม */
-const CACHE = 'd0507-534993c77f';
+const CACHE = 'd0507-97048f3ec0';
 const FILES = [
   "fill/",
   "cl/",
   "pubs/",
   "all/",
   "",
-  "assets/app.css?v=99b0111a",
+  "assets/app.css?v=8b1af47c",
   "assets/app.js?v=67c0f385",
-  "assets/formkit.js?v=8361c441"
+  "assets/formkit.js?v=69db7900"
 ];
 
 self.addEventListener('install', e => {

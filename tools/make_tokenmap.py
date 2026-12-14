@@ -299,7 +299,8 @@ def build(abbr, verbose=False):
         # ไฟล์แนบไม่ใช่ช่องบนกระดาษ — ห้ามเอาไปจับคู่กับป้ายใด ๆ
         # ("Attach result report" เคยไปเข้าคู่กับช่อง Result ของ EFC ซึ่งจะพิมพ์
         #  ชื่อไฟล์ทับผลสอบ) ส่งไปต่อท้ายเอกสารพร้อมชื่อไฟล์แทน
-        if f.get('type') == 'file':
+        # attachments (MOC) — รายการลิงก์/ไฟล์ พิมพ์เป็นรายการ ชื่อ — ลิงก์ ท้ายเอกสารเช่นกัน
+        if f.get('type') in ('file', 'attachments'):
             unmatched.append({'tok': tok, 'label': (f.get('label') or {}).get('en') or f['k'],
                               'labelTh': (f.get('label') or {}).get('th') or '', 'sign': False})
             continue

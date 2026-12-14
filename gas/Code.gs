@@ -54,6 +54,15 @@ function doPost(e) {
       if (who.anonymous && !body.code) throw new Error('ไม่ได้ระบุฟอร์ม');
       return json_({ ok: true, result: attach_(body, who) });
     }
+    /* หลังส่งใบ — โฟลเดอร์ไฟล์แนบที่จองไว้ก่อนส่ง (_draft-<id>) เปลี่ยนชื่อเป็นเลขที่ของใบ */
+    if (body.action === 'attachDir') {
+      if (who.anonymous) throw new Error('ต้องเข้าสู่ระบบก่อน');
+      var dAbbr = String(body.code || '').replace(/[^A-Za-z0-9_-]/g, '');
+      var dId = String(body.subId || '');
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(dId)) throw new Error('subId ไม่ถูกต้อง');
+      var dF = recordDir_(dAbbr, dId, body.idToken);
+      return json_({ ok: true, result: { id: dF.getId(), name: dF.getName() } });
+    }
 
     /* ── แจ้งผลกลับระบบต้นทาง ────────────────────────────────
        ใบบางใบถูกเปิดมาจากระบบอื่นที่รอผลอยู่ (ตอนนี้: ระบบทำแผนการบิน
@@ -523,6 +532,13 @@ function flatten_(data) {
 
     /* ตารางแถวซ้ำ — แตกเป็น <key>_<แถว>_<คอลัมน์> เริ่มนับที่ 1 ให้ตรงเลขแถวบนกระดาษ
        ถ้าปล่อยเป็นก้อนเดียว DRC จะได้เอกสารทั้งแปดบรรทัดยัดในช่องเดียว */
+    /* เอกสารแนบหลายรายการ (attachments) — ในเอกสารพิมพ์เป็นรายการ ชื่อ — ลิงก์ ไม่ใช่จำนวนแถว */
+    if (Array.isArray(v) && v.length && v[0] && typeof v[0] === 'object' && v[0].kind && (v[0].url || v[0].id)) {
+      out[k] = v.map(function (it, i) {
+        return (i + 1) + '. ' + (it.name || it.url || '') + (it.url ? ' — ' + it.url : '');
+      }).join('\n');
+      return;
+    }
     if (Array.isArray(v) && v.length && typeof v[0] === 'object') {
       v.forEach(function (row, i) {
         Object.keys(row || {}).forEach(function (c) {
@@ -965,9 +981,19 @@ function attach_(body, who) {
                     Math.round(bytes.length / 1048576 * 10) / 10 + ' MB)');
 
   var code = String(body.code || 'MISC').replace(/[^A-Za-z0-9_-]/g, '');
-  var folder = subFolder_(code);
-  var sub = folder.getFoldersByName('Attachments');
-  sub = sub.hasNext() ? sub.next() : folder.createFolder('Attachments');
+  var sub;
+  /* subId = ไฟล์ของใบนี้ลงโฟลเดอร์ของใบเอง (MOC) ข้างไฟล์ PDF ในโฟลเดอร์ของฟอร์ม
+     ไม่มี subId = โฟลเดอร์ Attachments รวมของฟอร์มแบบเดิม (EFC) */
+  if (body.subId) {
+    if (who.anonymous) throw new Error('ต้องเข้าสู่ระบบก่อน');
+    var sid = String(body.subId);
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(sid)) throw new Error('subId ไม่ถูกต้อง');
+    sub = recordDir_(code, sid, body.idToken);
+  } else {
+    var folder = subFolder_(code);
+    sub = folder.getFoldersByName('Attachments');
+    sub = sub.hasNext() ? sub.next() : folder.createFolder('Attachments');
+  }
 
   var stamp = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyyMMdd-HHmmss');
   var safe = name.replace(/[\\\/:*?"<>|]/g, '-').slice(0, 120);
@@ -980,7 +1006,35 @@ function attach_(body, who) {
     // บางบัญชีปิดการแชร์แบบลิงก์ไว้ — ไฟล์ยังอยู่ เจ้าหน้าที่เปิดผ่าน Drive ได้
   }
   Logger.log('แนบไฟล์ %s (%s ไบต์) โดย %s', f.getName(), bytes.length, who.email || 'anonymous');
-  return { id: f.getId(), name: name, size: bytes.length, url: f.getUrl() };
+  return { id: f.getId(), name: name, size: bytes.length, url: f.getUrl(), dir: sub.getId() };
+}
+
+/**
+ * โฟลเดอร์ไฟล์แนบของใบหนึ่งใบ — อยู่ในโฟลเดอร์ของฟอร์ม (ที่เดียวกับ PDF ของใบ)
+ *   ใบที่ส่งแล้ว   → ชื่อ "<เลขที่>" หรือ "<เลขที่> — <เลขอ้างอิง MoC>" ถ้าผู้จัดทำตั้งเลขเอง
+ *   ใบที่ยังไม่ส่ง → "_draft-<id ที่จองไว้>" แล้วเปลี่ยนชื่อเมื่อส่ง (attachDir) หรือครั้งแรกที่มีคนแนบหลังส่ง
+ * อ่านใบด้วย token ของผู้เรียก — ใบที่อ่านไม่ได้ (ยังไม่มีอยู่จริง หรือไม่ใช่ของคนนั้น) ได้โฟลเดอร์ร่างเท่านั้น
+ */
+function recordDir_(abbr, subId, idToken) {
+  var folder = subFolder_(abbr);
+  var draft = '_draft-' + subId;
+  var s = null;
+  try { s = fsGet_('submissions/' + subId, idToken); } catch (e) { s = null; }
+  if (s && s.tracking) {
+    if (String(s.formCode || '') !== abbr) throw new Error('ใบนี้ไม่ใช่ฟอร์ม ' + abbr);
+    var trk = String(s.tracking).replace(/[^A-Za-z0-9_-]/g, '');
+    var ref = String((s.data && s.data.mocRef) || '').replace(/[\\\/:*?"<>|\r\n]/g, '-').trim().slice(0, 60);
+    var name = trk + (ref && ref !== trk ? ' — ' + ref : '');
+    var hit = folder.getFoldersByName(name);
+    if (hit.hasNext()) return hit.next();
+    var d = folder.getFoldersByName(draft);
+    if (d.hasNext()) { var df = d.next(); df.setName(name); return df; }
+    var same = folder.searchFolders('title contains "' + trk + '"');   // เลขอ้างอิงถูกแก้ภายหลัง — ใช้โฟลเดอร์เดิม
+    while (same.hasNext()) { var x = same.next(); if (x.getName().indexOf(trk) === 0) return x; }
+    return folder.createFolder(name);
+  }
+  var it = folder.getFoldersByName(draft);
+  return it.hasNext() ? it.next() : folder.createFolder(draft);
 }
 
 

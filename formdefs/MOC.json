@@ -34,7 +34,8 @@
     "th": "แผนและอนุมัติ",
     "en": "Plan & approval"
    }
-  ]
+  ],
+  "lists": true
  },
  "parties": [
   {
@@ -265,6 +266,29 @@
      "label": {
       "th": "ขอบเขตของการเปลี่ยนแปลง",
       "en": "Scope of change"
+     }
+    }
+   ]
+  },
+  {
+   "k": "ATT",
+   "party": "sub",
+   "tab": "T1",
+   "title": {
+    "th": "เอกสารแนบ",
+    "en": "Attachments"
+   },
+   "fields": [
+    {
+     "k": "attachments",
+     "type": "attachments",
+     "label": {
+      "th": "เอกสารประกอบการเปลี่ยนแปลง",
+      "en": "Supporting documents"
+     },
+     "hint": {
+      "th": "แนบลิงก์ (URL) หรืออัปโหลดไฟล์ได้หลายรายการ — ไฟล์เก็บใน Drive โฟลเดอร์ MOC ในโฟลเดอร์ย่อยชื่อเลขที่ของใบนี้ ผู้ทบทวนและผู้อนุมัติทุกขั้นเปิดดูได้จากกล่องด้านข้าง · ไฟล์ละไม่เกิน 12 MB",
+      "en": "Add links (URL) or upload files — files are kept in the MOC Drive folder, in a subfolder named after this MoC's tracking number. Every reviewer and approver sees them in the side panel. Max 12 MB per file."
      }
     }
    ]
@@ -1267,6 +1291,18 @@
       "en": "I confirm every mitigation has been implemented and the residual risk is as assessed in Section 3"
      },
      "noPaper": true
+    },
+    {
+     "k": "smcAttach",
+     "type": "attachments",
+     "label": {
+      "th": "แนบหลักฐานการปิดงาน",
+      "en": "Closure evidence attachments"
+     },
+     "hint": {
+      "th": "ลิงก์หรือไฟล์ของหลักฐานที่อ้างในคอลัมน์ Closure Evidence — เก็บในโฟลเดอร์เดียวกับเอกสารแนบของใบนี้",
+      "en": "Links or files for the evidence cited in the Closure Evidence column — stored in this MoC's attachment folder."
+     }
     },
     {
      "k": "smcName",

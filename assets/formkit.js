@@ -152,6 +152,9 @@
     // ไม่ได้ส่งมาก็ตามภาษาที่ผู้ใช้เลือกไว้ทั้งเว็บ
     this.lang = opts.lang || (global.D0507 && global.D0507.lang) || 'th';
     this.upload = opts.upload || null;      // ฟังก์ชันอัปโหลดไฟล์แนบ มาจากหน้าที่เรียก
+    /* โฟลเดอร์ของใบนี้ใน Drive สำหรับไฟล์แนบชนิด attachments — หน้าที่เรียกเป็นคนบอก
+       (หน้ากรอก: id ของใบที่จองไว้ก่อนส่ง · หน้าอนุมัติ: id ของใบจริง) ไม่มี = โฟลเดอร์ Attachments รวมของฟอร์ม */
+    this.attachSub = opts.attachSub || null;
     this.pull = opts.pull || null;          // ดึงข้อมูลจากระบบอื่นมาเติม (ฟิลด์ชนิด pull) — หน้าที่เรียกเป็นคนต่อระบบ
     this._pullMsg = {};
     this.data = opts.data || {};
@@ -467,6 +470,8 @@
     /* ไฟล์แนบ — ใบที่พิมพ์ออกมาต้องบอกว่าแนบอะไรไว้ ไม่ใช่ [object Object]
        ตัวไฟล์อยู่ใน Drive ของใบนั้น ชื่อไฟล์คือสิ่งที่ใช้ตามหาได้จริง */
     if (f.type === 'file') return (v && v.name) ? String(v.name) : '';
+    if (f.type === 'attachments') return (Array.isArray(v) ? v : [])
+      .map((it, i) => (i + 1) + '. ' + (it.name || it.url || '') + (it.url ? ' — ' + it.url : '')).join('\n');
     if (typeof v === 'boolean') return v ? '☑' : '☐';
 
     // ตารางติ๊ก — แสดงเฉพาะข้อที่ติ๊ก พร้อมผลของข้อนั้น
@@ -815,6 +820,34 @@
         break;
       }
 
+      /* เอกสารแนบหลายรายการ — ลิงก์ (URL) หรือไฟล์ที่อัปโหลดขึ้น Drive ของใบนั้น
+         ค่าเป็น [{kind:'file'|'url', name, url, id?, size?, mime?, dir?, by?, at?}]
+         ผู้อนุมัติเห็นในกล่องด้านข้าง (FormKit.viewer) เลือกดูทีละไฟล์และขยายเต็มจอได้ */
+      case 'attachments': {
+        const items = Array.isArray(v) ? v : [];
+        const en = this.lang === 'en';
+        const list = items.length ? `<ol class="fk-att-list">${items.map((it, ix) => `<li>
+            <span class="ic">${it.kind === 'url' ? ICON_LINK : ICON_FILE}</span>
+            <a href="${esc(it.url || '#')}" target="_blank" rel="noopener">${esc(it.name || it.url || '')}</a>
+            ${it.size ? `<span class="sz">${fileSize(it.size)}</span>` : ''}
+            ${ro ? '' : `<button type="button" class="fk-file-x" data-attx="${esc(f.k)}" data-ix="${ix}">${en ? 'Remove' : 'เอาออก'}</button>`}
+          </li>`).join('')}</ol>`
+          : `<span class="fk-file-none">${en ? 'No attachments' : 'ยังไม่มีเอกสารแนบ'}</span>`;
+        body = `<div class="fk-att" data-fk="${esc(f.k)}">${list}${ro ? '' : `
+          <div class="fk-att-add">
+            <input type="url" data-atturl="${esc(f.k)}" placeholder="https://…" aria-label="URL">
+            <input type="text" data-attnm="${esc(f.k)}" placeholder="${en ? 'Title (optional)' : 'ชื่อเอกสาร (ไม่บังคับ)'}" aria-label="${en ? 'Title' : 'ชื่อเอกสาร'}">
+            <button type="button" class="fk-file-x" data-attadd="${esc(f.k)}">${en ? 'Add link' : 'เพิ่มลิงก์'}</button>
+            <label class="fk-file-pick">
+              <input type="file" data-attfu="${esc(f.k)}" hidden multiple${f.accept ? ` accept="${esc(f.accept)}"` : ''}>
+              <span>${en ? 'Upload files' : 'อัปโหลดไฟล์'}</span>
+            </label>
+          </div>`}
+          <div class="fk-file-msg" data-fm="${esc(f.k)}"></div>
+        </div>`;
+        break;
+      }
+
       /* เดือน / ปี — เลือกจากเมนูสองอัน ไม่ให้พิมพ์เอง ได้รูปแบบเดียวทุกใบ
          ไม่ใช้ <input type="month"> เพราะ Safari บน Mac แสดงเป็นช่องพิมพ์ธรรมดา */
       case 'month': {
@@ -836,7 +869,9 @@
       }
 
       case 'textarea':
-        body = `<textarea id="${id}" data-k="${esc(f.k)}"${dis}>${esc(v || '')}</textarea>`; break;
+        body = `<textarea id="${id}" data-k="${esc(f.k)}"${this.lists(f) ? ' data-list="1"' : ''}${dis}>${esc(v || '')}</textarea>`;
+        if (!ro && this.lists(f)) body = `<div class="fk-ta">${listBar(this.lang)}${body}</div>`;
+        break;
 
       case 'select':
         /* menu:true = เรนเดอร์เป็นเมนูดึงลงแทนแถวปุ่ม
@@ -1066,8 +1101,12 @@
             (c.opt || []).map(o => { const ov = typeof o === 'object' ? o.v : o, on = typeof o === 'object' ? L(o.n, this.lang) : o;
               return `<option value="${esc(ov)}"${String(cv) === String(ov) ? ' selected' : ''}>${esc(on || '')}</option>`; }).join('')}</select></td>`;
           /* textarea — คำบรรยายยาวเป็นย่อหน้า (MOC อันตราย · มาตรการ) สูงเท่าตารางสีในแถว */
-          if (c.type === 'textarea') return `<td class="fk-tta"><textarea data-tk="${esc(f.k)}" data-tr="${ri}" data-tc="${esc(c.k)}"
-            rows="4"${cro ? ' disabled' : ''}>${esc(cv)}</textarea></td>`;
+          if (c.type === 'textarea') {
+            const lt = this.lists(c);
+            const ta = `<textarea data-tk="${esc(f.k)}" data-tr="${ri}" data-tc="${esc(c.k)}"${lt ? ' data-list="1"' : ''}
+            rows="4"${cro ? ' disabled' : ''}>${esc(cv)}</textarea>`;
+            return `<td class="fk-tta">${lt && !cro ? `<div class="fk-ta">${listBar(this.lang)}${ta}</div>` : ta}</td>`;
+          }
           const t = ['number', 'date', 'time'].includes(c.type) ? c.type : 'text';
           /* แถวที่ไม่มีรายการ ไม่ต้องให้ฝ่ายที่เติมคอลัมน์ของตัวเองเขียน — ไม่มีการดำเนินการให้ปิด */
           const empty = c.party && !cro && !cols.some(x => !x.party && String(row[x.k] == null ? '' : row[x.k]).trim() !== '');
@@ -1275,6 +1314,60 @@
          : n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' B';
   }
 
+  /* ลำดับเลข / หัวข้อย่อย ในช่องบรรยาย — ui.lists ทั้งใบ หรือ lists:true รายช่อง
+     เก็บเป็นข้อความธรรมดา ("1. " · "• " หน้าบรรทัด) PDF จึงพิมพ์ตามที่เห็นโดยไม่ต้องรู้จักรูปแบบ */
+  FormKit.prototype.lists = function (f) {
+    return f.lists === true || (f.lists !== false && !!(this.def.ui && this.def.ui.lists));
+  };
+  const ICON_FILE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
+  const ICON_LINK = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
+  function listBar(lang) {
+    const en = lang === 'en';
+    return `<div class="fk-lbar" role="toolbar" aria-label="${en ? 'List formatting' : 'รูปแบบรายการ'}">
+      <button type="button" data-lb="n" title="${en ? 'Numbered list' : 'ใส่ลำดับเลข'}">1.</button>
+      <button type="button" data-lb="b" title="${en ? 'Bullet list' : 'ใส่หัวข้อย่อย'}">•</button>
+      <span>${en ? 'Enter continues the list · Enter on an empty item ends it' : 'กด Enter ต่อรายการให้ · Enter ที่ข้อว่างเพื่อจบรายการ'}</span></div>`;
+  }
+  const LIST_RE = /^(\s*)(?:(\d+)\.|•)\s+/;
+  /* แปลงบรรทัดที่เลือก (หรือบรรทัดที่เคอร์เซอร์อยู่) เป็นรายการเลข/หัวข้อ — กดซ้ำชนิดเดิมคือเอาออก */
+  function listApply(ta, kind) {
+    const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
+    const s0 = v.lastIndexOf('\n', a - 1) + 1;
+    let e0 = v.indexOf('\n', Math.max(b - (b > a && v[b - 1] === '\n' ? 1 : 0), a));
+    if (e0 < 0) e0 = v.length;
+    const lines = v.slice(s0, e0).split('\n');
+    const isKind = l => kind === 'n' ? /^\s*\d+\.\s+/.test(l) : /^\s*•\s+/.test(l);
+    const on = lines.filter(l => l.trim()).every(isKind);
+    let n = 0;
+    const out = lines.map(l => {
+      const body = l.replace(LIST_RE, '$1');
+      if (on || !l.trim()) return on ? body : l;
+      const ind = (body.match(/^\s*/) || [''])[0];
+      return ind + (kind === 'n' ? (++n) + '. ' : '• ') + body.slice(ind.length);
+    }).join('\n');
+    ta.value = v.slice(0, s0) + out + v.slice(e0);
+    ta.selectionStart = s0; ta.selectionEnd = s0 + out.length;
+  }
+  /* Enter ในบรรทัดรายการ — ขึ้นข้อถัดไปให้ · Enter ที่ข้อว่างคือจบรายการ (ลบเครื่องหมายของข้อนั้น) */
+  function listEnter(ta, ev) {
+    if (ev.key !== 'Enter' || ev.shiftKey || ev.isComposing || ta.selectionStart !== ta.selectionEnd) return false;
+    const v = ta.value, p = ta.selectionStart;
+    const s0 = v.lastIndexOf('\n', p - 1) + 1;
+    const line = v.slice(s0, p), m = LIST_RE.exec(line);
+    if (!m) return false;
+    ev.preventDefault();
+    if (line.slice(m[0].length).trim() === '' && v.slice(p, (v.indexOf('\n', p) + 1 || v.length + 1) - 1).trim() === '') {
+      ta.value = v.slice(0, s0) + v.slice(p);
+      ta.selectionStart = ta.selectionEnd = s0;
+      return true;
+    }
+    const mark = m[2] ? (Number(m[2]) + 1) + '. ' : '• ';
+    const ins = '\n' + m[1] + mark;
+    ta.value = v.slice(0, p) + ins + v.slice(p);
+    ta.selectionStart = ta.selectionEnd = p + ins.length;
+    return true;
+  }
+
   FormKit.prototype.bind = function (el) {
     const self = this;
     const rerender = () => self.render(el);
@@ -1408,6 +1501,72 @@
 
     el.querySelectorAll('[data-fx]').forEach(b =>
       b.addEventListener('click', () => { self.set(b.dataset.fx, null); rerender(); }));
+
+    /* ลำดับเลข / หัวข้อย่อย — ปุ่มบนแถบ และ Enter ต่อรายการ
+       เขียนค่าผ่าน event 'change' ของช่องนั้นเอง ตัวบันทึกเดิม (ช่องเดี่ยว · ตาราง) จึงทำงานเหมือนผู้ใช้พิมพ์ */
+    el.querySelectorAll('[data-lb]').forEach(b => {
+      b.addEventListener('mousedown', e => e.preventDefault());   // ไม่ให้ช่องเสีย selection ก่อนกด
+      b.addEventListener('click', () => {
+        const ta = b.closest('.fk-ta') && b.closest('.fk-ta').querySelector('textarea');
+        if (!ta || ta.disabled) return;
+        listApply(ta, b.dataset.lb);
+        ta.dispatchEvent(new Event('change'));
+      });
+    });
+    el.querySelectorAll('textarea[data-list]').forEach(ta =>
+      ta.addEventListener('keydown', e => { if (listEnter(ta, e)) ta.dispatchEvent(new Event('input')); }));
+
+    /* เอกสารแนบหลายรายการ — ลิงก์ หรือไฟล์ (เลือกได้หลายไฟล์พร้อมกัน) ขึ้นโฟลเดอร์ของใบนั้นใน Drive */
+    const attMsg = (k, t, bad) => { const m = el.querySelector(`[data-fm="${CSS.escape(k)}"]`);
+      if (m) { m.textContent = t; m.className = 'fk-file-msg' + (bad ? ' bad' : ''); } };
+    const attPush = (k, it) => {
+      const cur = Array.isArray(self.data[k]) ? self.data[k].slice() : [];
+      cur.push(Object.assign(it, { at: new Date().toISOString() }));
+      self.set(k, cur);
+    };
+    el.querySelectorAll('[data-attadd]').forEach(b =>
+      b.addEventListener('click', () => {
+        const k = b.dataset.attadd;
+        const u = el.querySelector(`[data-atturl="${CSS.escape(k)}"]`), n = el.querySelector(`[data-attnm="${CSS.escape(k)}"]`);
+        const url = String(u && u.value || '').trim();
+        if (!/^https?:\/\/[^\s]+$/i.test(url)) { attMsg(k, self.lang === 'en' ? 'Enter a link that starts with http:// or https://' : 'ใส่ลิงก์ที่ขึ้นต้นด้วย http:// หรือ https://', true); return; }
+        attPush(k, { kind: 'url', url, name: String(n && n.value || '').trim().slice(0, 160) || url });
+        rerender();
+      }));
+    el.querySelectorAll('[data-attx]').forEach(b =>
+      b.addEventListener('click', () => {
+        const k = b.dataset.attx, cur = Array.isArray(self.data[k]) ? self.data[k].slice() : [];
+        cur.splice(Number(b.dataset.ix), 1);
+        self.set(k, cur); rerender();
+      }));
+    el.querySelectorAll('input[data-attfu]').forEach(i =>
+      i.addEventListener('change', async () => {
+        const k = i.dataset.attfu, files = Array.from(i.files || []);
+        if (!files.length) return;
+        if (!self.upload) { attMsg(k, 'หน้านี้ยังไม่ได้ตั้งตัวอัปโหลด', true); return; }
+        const max = (self.fields[k] || {}).max || 12 * 1024 * 1024;
+        const sub = typeof self.attachSub === 'function' ? self.attachSub() : self.attachSub;
+        let done = 0; const errs = [];
+        for (const file of files) {
+          if (file.size > max) { errs.push(file.name + ': ' + (self.lang === 'en' ? 'larger than ' : 'ใหญ่เกิน ') + fileSize(max)); continue; }
+          attMsg(k, (self.lang === 'en' ? 'Uploading ' : 'กำลังอัปโหลด ') + file.name + ' (' + (done + errs.length + 1) + '/' + files.length + ')…');
+          try {
+            const b64 = await new Promise((res, rej) => {
+              const r = new FileReader();
+              r.onload = () => res(String(r.result).split(',')[1] || '');
+              r.onerror = () => rej(new Error('อ่านไฟล์ไม่ได้'));
+              r.readAsDataURL(file);
+            });
+            const out = await self.upload({ name: file.name, mime: file.type, size: file.size, b64, subId: sub || '' });
+            if (!out || !out.id) throw new Error((out && out.error) || 'อัปโหลดไม่สำเร็จ');
+            attPush(k, { kind: 'file', id: out.id, name: out.name || file.name, size: out.size || file.size,
+                         mime: file.type || '', url: out.url || '', dir: out.dir || '' });
+            done++;
+          } catch (e) { errs.push(file.name + ': ' + (e.message || String(e))); }
+        }
+        rerender();
+        if (errs.length) attMsg(k, errs.join(' · '), true);
+      }));
 
     /* ตารางความเสี่ยง — กดหนึ่งช่องตั้งสองค่า กดซ้ำช่องเดิมคือยกเลิก
        ต้อง rerender เพราะสีของช่องที่เลือกและข้อความสรุปเปลี่ยนพร้อมกัน */
@@ -1763,6 +1922,110 @@
       .concat(warn.length ? ['Check: ' + warn.filter((w, i) => warn.indexOf(w) === i).join('; ')] : []).join('\n');
     return z;
   };
+  /* ── เอกสารแนบทั้งใบ สำหรับกล่องด้านข้างของหน้าอนุมัติ / หน้าดูใบ ─────────────
+     รวมทุกช่องชนิด attachments และ file ที่ผ่าน showIf พร้อมป้ายของช่อง (ใครแนบในส่วนไหน) */
+  FormKit.prototype.attachItems = function () {
+    const ctx = this.ctx(), out = [];
+    (this.def.sections || []).forEach(s => {
+      if (!evalCond(s.showIf, ctx)) return;
+      (s.fields || []).forEach(f => {
+        if (!evalCond(f.showIf, ctx)) return;
+        const v = this.data[f.k], src = this.labelOf(f);
+        if (f.type === 'attachments' && Array.isArray(v)) v.forEach(it => { if (it && (it.url || it.id)) out.push(Object.assign({ src }, it)); });
+        if (f.type === 'file' && v && v.id) out.push(Object.assign({ kind: 'file', src }, v));
+      });
+    });
+    return out;
+  };
+
+  /* ดูได้ในกรอบหรือไม่ — เฉพาะที่สร้าง URL ดูตัวอย่างเองจาก id ได้ (Drive · Google Docs/Sheets/Slides) และรูปภาพ
+     เว็บอื่นส่วนใหญ่ห้ามแสดงในกรอบ (X-Frame-Options) ฝืนใส่จะได้หน้าข้อผิดพลาดของเบราว์เซอร์ — ให้เปิดแท็บใหม่แทน */
+  function previewOf(it) {
+    const ID = /^[A-Za-z0-9_-]{10,}$/;
+    if (it.kind === 'file' && ID.test(it.id || '')) {
+      if (/^image\//.test(it.mime || '')) return { img: 'https://drive.google.com/thumbnail?id=' + it.id + '&sz=w2000', frame: 'https://drive.google.com/file/d/' + it.id + '/preview' };
+      return { frame: 'https://drive.google.com/file/d/' + it.id + '/preview' };
+    }
+    const u = String(it.url || '');
+    let m = /^https:\/\/drive\.google\.com\/(?:file\/d\/|open\?id=)([A-Za-z0-9_-]{10,})/.exec(u);
+    if (m) return { frame: 'https://drive.google.com/file/d/' + m[1] + '/preview' };
+    m = /^https:\/\/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([A-Za-z0-9_-]{10,})/.exec(u);
+    if (m) return { frame: 'https://docs.google.com/' + m[1] + '/d/' + m[2] + '/preview' };
+    if (/^https?:\/\/[^\s?#]+\.(png|jpe?g|gif|webp)(\?[^\s]*)?$/i.test(u)) return { img: u };
+    return null;
+  }
+
+  /* กล่องเอกสารแนบ — รายการด้านบน กดเลือกแล้วดูตัวอย่างด้านล่าง ปุ่มขยายเปิดเต็มจอ
+     วาดใหม่เฉพาะเมื่อรายการเปลี่ยน (หน้าอนุมัติเรียก paint ทุกครั้งที่พิมพ์ ถ้าวาดทุกครั้งกรอบดูตัวอย่างจะโหลดใหม่ตลอด) */
+  FormKit.viewer = function (el, items, opts) {
+    opts = opts || {};
+    const lang = opts.lang || (global.D0507 && global.D0507.lang) || 'th', en = lang === 'en';
+    const sig = JSON.stringify(items.map(i => [i.id || '', i.url || '', i.name || '']));
+    if (el._fkSig === sig) return;
+    el._fkSig = sig;
+    if (!items.length) { el.innerHTML = ''; el.hidden = true; return; }
+    el.hidden = false;
+    let cur = Math.min(el._fkCur || 0, items.length - 1);
+    const dir = (items.find(i => i.dir) || {}).dir;
+    el.innerHTML = `<div class="fk-side">
+      <div class="fk-side-h"><b>${en ? 'Attachments' : 'เอกสารแนบ'} (${items.length})</b>${
+        dir ? `<a href="https://drive.google.com/drive/folders/${esc(dir)}" target="_blank" rel="noopener">${en ? 'Drive folder' : 'โฟลเดอร์ใน Drive'} ↗</a>` : ''}</div>
+      <ol class="fk-side-list">${items.map((it, ix) => `<li><button type="button" data-vi="${ix}" aria-current="${ix === cur}">
+        <span class="ic">${it.kind === 'url' ? ICON_LINK : ICON_FILE}</span>
+        <span class="nm">${esc(it.name || it.url || '')}<small>${esc(it.src || '')}${it.size ? ' · ' + fileSize(it.size) : ''}</small></span></button></li>`).join('')}</ol>
+      <div class="fk-side-bar"><span class="t"></span>
+        <a class="op" target="_blank" rel="noopener">${en ? 'Open in new tab' : 'เปิดแท็บใหม่'} ↗</a>
+        <button type="button" class="ex" title="${en ? 'Expand' : 'ขยาย'}" aria-label="${en ? 'Expand' : 'ขยาย'}">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          ${en ? 'Expand' : 'ขยาย'}</button></div>
+      <div class="fk-side-pv"></div></div>`;
+
+    const pvHtml = (it, big) => {
+      const p = previewOf(it);
+      if (p && p.img && !p.frame) return `<img src="${esc(p.img)}" alt="${esc(it.name || '')}">`;
+      if (p && p.frame) return `<iframe src="${esc(p.frame)}" title="${esc(it.name || '')}" loading="lazy" allow="autoplay"></iframe>`;
+      return `<div class="fk-side-na"><p>${en ? 'This link cannot be shown inside the page.' : 'ลิงก์นี้แสดงในกรอบไม่ได้'}</p>
+        <a href="${esc(it.url || '#')}" target="_blank" rel="noopener">${esc(it.url || '')}</a></div>`;
+    };
+    const show = ix => {
+      cur = el._fkCur = ix;
+      const it = items[ix];
+      el.querySelectorAll('[data-vi]').forEach(b => b.setAttribute('aria-current', String(Number(b.dataset.vi) === ix)));
+      el.querySelector('.fk-side-bar .t').textContent = it.name || it.url || '';
+      el.querySelector('.fk-side-bar .op').href = it.url || '#';
+      el.querySelector('.fk-side-pv').innerHTML = pvHtml(it);
+    };
+    el.querySelectorAll('[data-vi]').forEach(b => b.addEventListener('click', () => show(Number(b.dataset.vi))));
+    el.querySelector('.ex').addEventListener('click', () => expand());
+    show(cur);
+
+    /* ขยายเต็มจอ — มีลูกศรเลื่อนไปไฟล์ก่อน/ถัดไป · Esc หรือปุ่มปิดกลับมาที่เดิม */
+    function expand() {
+      const ov = document.createElement('div');
+      ov.className = 'fk-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+      const paint = () => {
+        const it = items[cur];
+        ov.innerHTML = `<div class="fk-ov-h">
+            <button type="button" data-mv="-1" ${cur === 0 ? 'disabled' : ''} aria-label="${en ? 'Previous' : 'ก่อนหน้า'}">‹</button>
+            <span class="t">${cur + 1}/${items.length} · ${esc(it.name || it.url || '')}</span>
+            <button type="button" data-mv="1" ${cur === items.length - 1 ? 'disabled' : ''} aria-label="${en ? 'Next' : 'ถัดไป'}">›</button>
+            <a href="${esc(it.url || '#')}" target="_blank" rel="noopener">${en ? 'Open in new tab' : 'เปิดแท็บใหม่'} ↗</a>
+            <button type="button" class="x" aria-label="${en ? 'Close' : 'ปิด'}">✕ ${en ? 'Close' : 'ปิด'}</button></div>
+          <div class="fk-ov-b">${pvHtml(it, true)}</div>`;
+        ov.querySelectorAll('[data-mv]').forEach(b => b.addEventListener('click', () => { cur += Number(b.dataset.mv); show(cur); paint(); }));
+        ov.querySelector('.x').addEventListener('click', close);
+        ov.querySelector('.x').focus();
+      };
+      const key = e => { if (e.key === 'Escape') close();
+        else if (e.key === 'ArrowLeft' && cur > 0) { cur--; show(cur); paint(); }
+        else if (e.key === 'ArrowRight' && cur < items.length - 1) { cur++; show(cur); paint(); } };
+      function close() { document.removeEventListener('keydown', key); ov.remove(); document.body.style.overflow = ''; }
+      document.addEventListener('keydown', key);
+      document.body.appendChild(ov); document.body.style.overflow = 'hidden';
+      paint();
+    }
+  };
+
   FormKit.evalCond = evalCond;
   FormKit.L = L;
   global.FormKit = FormKit;

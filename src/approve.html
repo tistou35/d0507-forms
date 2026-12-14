@@ -21,10 +21,13 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--g-100);display:flex;gap:
 </style>
 </head><body>
 @@TOPBAR@@
-<main class="main" style="max-width:860px;margin:0 auto">
-  <div id="head"></div>
-  <div id="form"></div>
-  <div id="foot"></div>
+<main class="main" id="mainw" style="max-width:860px;margin:0 auto">
+  <div class="maincol">
+    <div id="head"></div>
+    <div id="form"></div>
+    <div id="foot"></div>
+  </div>
+  <aside class="sidecol" id="side" hidden></aside>
 </main>
 @@BOTNAV@@
 <footer>D-0507 Flight Training Co., Ltd. · Controlled Document System</footer>
@@ -112,6 +115,7 @@ async function boot(){
     CLOSURE=!!CUR.closure;
     const party=CUR.party || (DEF.parties||[])[1]?.k;
     FK=new FormKit(DEF,{party:party,lang:A.lang,data:SUB.data||{},meta:{formRev:SUB.rev||'00'},onChange:()=>paint(),
+    attachSub:()=>SUBREF&&SUBREF.id,
     upload:async f=>{const r=await A.gas('attach',Object.assign({code:DEF.code},f));
       return r.ok?r.result:{error:r.error};}});
     // เติมชื่อและวันที่ให้ผู้อนุมัติล่วงหน้า — ไม่ต้องพิมพ์ซ้ำทุกใบ
@@ -146,6 +150,10 @@ function paint(){
           A.esc(A.L({th:'เปิดฉบับร่าง',en:'Open draft'}))} ↗</a></span></div>` : ''}`;
 
   FK.render(document.getElementById('form'));
+  /* เอกสารแนบ — กล่องด้านข้าง เลือกดูทีละไฟล์ ขยายเต็มจอได้ (จอแคบขึ้นไว้เหนือฟอร์ม) */
+  const side=document.getElementById('side');
+  FormKit.viewer(side, FK.attachItems(), {lang:A.lang});
+  document.getElementById('mainw').classList.toggle('withside', !side.hidden);
 
   const miss=FK.validate(), stop=FK.blocked();
   const trail=(SUB.chain||[]).map(c=>`<div class="trail"><b>${A.esc(c.action)}</b>

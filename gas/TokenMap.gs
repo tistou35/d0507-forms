@@ -2523,6 +2523,12 @@ var TOKEN_MAP = {
     ],
     "manual": [
       {
+        "tok": "{{attachments}}",
+        "label": "Supporting documents",
+        "labelTh": "เอกสารประกอบการเปลี่ยนแปลง",
+        "sign": false
+      },
+      {
         "tok": "{{smComment}}",
         "label": "Safety comment",
         "labelTh": "ความเห็นด้านนิรภัย",
@@ -2532,6 +2538,12 @@ var TOKEN_MAP = {
         "tok": "{{acmComment}}",
         "label": "Accountable Manager comment",
         "labelTh": "ความเห็นผู้จัดการฝ่ายรับผิดชอบ",
+        "sign": false
+      },
+      {
+        "tok": "{{smcAttach}}",
+        "label": "Closure evidence attachments",
+        "labelTh": "แนบหลักฐานการปิดงาน",
         "sign": false
       },
       {

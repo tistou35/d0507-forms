@@ -367,6 +367,10 @@ function boot(){
   selfFill(keep);
   FK=new FormKit(DEF,{party:partyOf(),lang:A.lang,data:keep,
     onChange:()=>{ A.draftSave(code, FK.data); renderFoot(); },
+    /* เอกสารแนบชนิด attachments — จอง id ของใบไว้ตั้งแต่ไฟล์แรก (เก็บในร่าง) ไฟล์จึงลงโฟลเดอร์ของใบนี้
+       ตั้งแต่ก่อนส่ง ตอนส่งใช้ id เดิม แล้วตัวส่งออกเปลี่ยนชื่อโฟลเดอร์เป็นเลขที่ของใบ */
+    attachSub:()=>{ if(!FK.data._sid){ FK.data._sid=A.db.collection('submissions').doc().id; A.draftSave(code, FK.data); }
+      return FK.data._sid; },
     upload:async f=>{const r=await A.gas('attach',Object.assign({code:DEF.code},f));
       return r.ok?r.result:{error:r.error};},
     pull:(f,month,fk,opts)=>PULL[f.action] ? PULL[f.action](f,month,fk,opts) : null});
@@ -918,7 +922,8 @@ async function send(){
     const u=firebase.auth().currentUser;
     // ARF: หนึ่งคนหนึ่งใบต่อคาบ — id ตายตัว ลงชื่อซ้ำจะชนกับใบเดิม (rules ยอมเฉพาะการสร้าง)
     const isAtt=F.abbr==='ARF' && SES_ID;
-    const ref=isAtt ? A.db.collection('submissions').doc(SES_ID+'_'+u.uid) : A.db.collection('submissions').doc();
+    const SID=/^[A-Za-z0-9]{20}$/.test(FK.data._sid||'') ? FK.data._sid : '';
+    const ref=isAtt ? A.db.collection('submissions').doc(SES_ID+'_'+u.uid) : SID ? A.db.collection('submissions').doc(SID) : A.db.collection('submissions').doc();
     const d=new Date(), p2=n=>String(n).padStart(2,'0');
     /* ?test=1 — ใบทดสอบของผู้ดูแลหรือบัญชีทดสอบ: เลขที่ขึ้นต้น TEST- เพื่อให้ dropTest เก็บกวาด
        ชีตและ PDF ได้ (ตัวส่งออกยอมลบเฉพาะเลขที่มีคำว่า TEST) — คนทั่วไปใส่พารามิเตอร์นี้ก็ไม่มีผล */
@@ -974,6 +979,8 @@ async function send(){
                                      en:'Some receipts are already on another claim — fetch the receipts again before submitting'})); }
     }
     await ref.set(sub);
+    // id ที่จองไว้ใช้แล้ว — ร่างที่ยังค้าง (ส่งตอนออฟไลน์) ต้องไม่พาไปเขียนทับใบนี้ถ้ากดส่งซ้ำ
+    if(SID){ delete FK.data._sid; try{ A.draftSave(code, FK.data); }catch(e){} }
     /* ฉบับร่างรู้แล้วว่ามีคำขอ — ปุ่มแก้ต้นฉบับจะขึ้นว่ารออนุมัติ ไม่ใช่ให้กรอกคำขอซ้ำ */
     if(sub.revId){
       try{
@@ -1018,6 +1025,9 @@ async function send(){
       setTimeout(() => { if(!done_){ done_=true; try{un();}catch(e){} res(true); } }, 2000);
     });
     if (!queued) A.draftClear(code);
+    /* โฟลเดอร์ไฟล์แนบที่จองไว้ก่อนส่ง (_draft-<id>) → เปลี่ยนชื่อเป็นเลขที่ของใบ
+       ไม่สำเร็จก็ไม่เป็นไร ไฟล์ยังอยู่ครบ และตัวส่งออกเปลี่ยนให้เองครั้งถัดไปที่มีคนแนบไฟล์ในใบนี้ */
+    if(SID && !queued) A.gas('attachDir',{code:F.abbr,subId:ref.id}).then(r=>{ if(!r.ok) console.warn('[fill] attachDir',r.error); });
 
     let ex=null;
     // render = ใบนี้ในรูปแบบที่พิมพ์ได้ (หัวข้อ ป้ายชื่อ ค่าที่อ่านออก ลายเซ็น)
