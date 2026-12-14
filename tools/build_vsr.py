@@ -85,7 +85,7 @@ def main():
     head = copy.deepcopy(t5.rows[6]._tr)
     set_text(head, 'ATTACHMENTS (photographs submitted with this report)')
     blank = copy.deepcopy(t5.rows[3]._tr)
-    set_text(blank, '{{photo1}}     {{photo2}}')
+    set_text(blank, '{{photos}}{{photo1}}     {{photo2}}')   # photos = เอกสารแนบหลายรายการ · photo1/2 = ใบเก่า
     t5._tbl.append(head)
     t5._tbl.append(blank)
 

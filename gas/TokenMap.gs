@@ -4044,13 +4044,6 @@ var TOKEN_MAP = {
         "sign": true
       }
     ],
-    "manual": [
-      {
-        "tok": "{{photos}}",
-        "label": "Photos / supporting documents (optional)",
-        "labelTh": "รูปถ่าย / เอกสารประกอบ (ถ้ามี)",
-        "sign": false
-      }
-    ]
+    "manual": []
   }
 };
