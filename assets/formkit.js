@@ -48,6 +48,14 @@
     scoreAuto:  { th: 'คำนวณอัตโนมัติจากคำตอบ', en: 'Calculated automatically from your answers' },
     answered:   { th: 'ตอบแล้ว', en: 'Answered' },
     sections:   { th: 'ส่วนของฟอร์ม', en: 'Form sections' },
+    mustTag:    { th: 'ต้องกรอก', en: 'Your entry' },
+    mustTagDone:{ th: 'กรอกแล้ว ✓', en: 'Done ✓' },
+    mustAll:    { th: n => 'ต้องกรอก ' + n + ' จุด', en: n => n + ' to fill' },
+    mustLeft:   { th: (n, t) => 'เหลือ ' + n + ' จาก ' + t + ' จุด', en: (n, t) => n + ' of ' + t + ' left' },
+    mustDone:   { th: n => 'ครบ ' + n + ' จุด', en: n => 'all ' + n + ' done' },
+    mustSum:    { th: (t, n) => 'ช่องกรอบเหลืองคือช่องที่คุณต้องกรอก รวม ' + t + ' จุด · ยังเหลือ ' + n + ' จุด',
+                  en: (t, n) => 'Yellow-marked fields are yours to fill: ' + t + ' in total, ' + n + ' left' },
+    mustSumDone:{ th: t => 'กรอกช่องของคุณครบทั้ง ' + t + ' จุดแล้ว', en: t => 'All ' + t + ' of your fields are filled' },
     stMiss:     { th: n => 'ยังไม่ครบ ' + n + ' ช่อง', en: n => n + ' field' + (n > 1 ? 's' : '') + ' still empty' },
     stScore:    { th: n => 'ได้ ' + n + ' คะแนน', en: n => n + ' risk point' + (n > 1 ? 's' : '') },
     stDone:     { th: 'ตอบครบแล้ว', en: 'Complete' },
@@ -57,9 +65,9 @@
     fillFirst:  { th: n => 'ยังมีช่องบังคับที่ต้องกรอกก่อนส่ง ' + n + ' ช่อง — ทำเครื่องหมายไว้ ดูตัวเลขสีแดงบนหัวแท็บ',
                   en: n => n + ' required field(s) still empty before you can submit — marked; see the red counts on the tabs' },
   };
-  const T = (k, lang, arg) => {
+  const T = (k, lang, ...args) => {
     const v = L(UI[k], lang);
-    return typeof v === 'function' ? v(arg) : v;
+    return typeof v === 'function' ? v(...args) : v;
   };
 
   /* ── ตัวประเมินเงื่อนไข ──────────────────────────────────
@@ -600,6 +608,43 @@
     return this.flagged.length;
   };
 
+  /* ── ช่องที่ "คนที่เปิดหน้านี้" ต้องกรอก ────────────────────────
+     ช่องบังคับในส่วนของฝ่ายตัวเอง + คอลัมน์บังคับของฝ่ายตัวเองในตารางของฝ่ายอื่น (MOC หลักฐานปิดงาน)
+     ใช้ทำแถบเหลืองที่มุมกล่อง ป้ายจำนวนจุดบนแท็บ และบรรทัดสรุป — ทุกขั้นของทุกใบ (ผู้ส่ง · ผู้อนุมัติแต่ละลำดับ)
+     ไม่มี party (หน้าดูใบ · ฟอร์มที่ไม่แยกฝ่าย) หรือ readonly = ไม่มีจุดของใคร */
+  FormKit.prototype.mine = function (secs, ctx) {
+    if (!this.party || this.readonly) return [];
+    ctx = ctx || this.ctx();
+    const miss = {};
+    this.validate(secs).forEach(m => { miss[m.k] = true; });
+    const out = [];
+    (secs || this.def.sections || []).forEach(s => {
+      if (!evalCond(s.showIf, ctx)) return;
+      (s.fields || []).forEach(f => {
+        if (!evalCond(f.showIf, ctx)) return;
+        if (s.party === this.party) {
+          if (['static', 'grid', 'scan', 'pull'].includes(f.type)) return;
+          if (f.lockIf && evalCond(f.lockIf, ctx)) return;
+          if (!(f.req || (f.reqIf && evalCond(f.reqIf, ctx)))) return;
+          out.push({ k: f.k, done: !miss[f.k] });
+        } else if (f.type === 'table' && (f.cols || []).some(c => c.party === this.party && c.req)) {
+          out.push({ k: f.k, done: !miss[f.k] });
+        }
+      });
+    });
+    return out;
+  };
+
+  FormKit.prototype.mustSummary = function (tabs) {
+    const tot = tabs.reduce((a, t) => a + (t.mineTot || 0), 0);
+    if (!tot) return '';
+    const left = tabs.reduce((a, t) => a + (t.mineLeft || 0), 0);
+    const where = tabs.length < 2 ? '' : tabs.map((t, i) => t.mineLeft ? `${i + 1}. ${t.n} (${t.mineLeft})` : '').filter(Boolean).join(' · ');
+    return `<div class="fk-mustsum${left ? '' : ' ok'}"><span class="sw" aria-hidden="true"></span>${esc(left
+      ? T('mustSum', this.lang, tot, left) + (where ? ' — ' + where : '')
+      : T('mustSumDone', this.lang, tot))}</div>`;
+  };
+
   FormKit.prototype.tabs = function (ctx) {
     const defs = (this.def.ui && this.def.ui.tabs) || [];
     if (!defs.length) return null;
@@ -616,13 +661,15 @@
         if (this.filled(f)) ans++;
       }));
       const miss = this.validate(secs).length;
+      const mn = this.mine(secs, ctx);
       // สถานะที่หัวแท็บต้องบอกให้ตรง ไม่ใช่เขียวไว้ก่อน
       //   miss    ยังมีช่องบังคับว่าง        · warn  ตอบแล้วและมีคะแนน
       //   done    ตอบแล้วแต่ไม่มีคะแนน       · idle  ยังไม่ได้แตะเลย
       // miss เป็นสีแดงเฉพาะหลังกดส่งแล้ว (flagged) — ก่อนหน้านั้นเป็น todo สีเทา เพราะเปิดแท็บไหนก่อนก็ได้
       const st = miss ? (this.flagged ? 'miss' : 'todo') : !ans ? 'idle' : sc ? 'warn' : 'done';
       return { k: t.k, n: L(t, this.lang), secs: secs,
-               score: sc, miss: miss, ans: ans, tot: tot, st: st };
+               score: sc, miss: miss, ans: ans, tot: tot, st: st,
+               mineTot: mn.length, mineLeft: mn.filter(x => !x.done).length };
     }).filter(t => t.secs.length);
   };
 
@@ -655,7 +702,7 @@
     const lab = esc(this.labelOf(f));
 
     if (f.type === 'check' && typeof f.score === 'number') {
-      return `<div class="fk-row chk${flag}" data-fk="${esc(f.k)}" data-toggle="${esc(f.k)}"
+      return `<div class="fk-row chk${flag}${this._mineMap && this._mineMap[f.k] ? ' fk-mine' + (this._mineMap[f.k].done ? ' ok' : '') : ''}" data-fk="${esc(f.k)}" data-toggle="${esc(f.k)}"
         role="checkbox" aria-checked="${!!v}" tabindex="${ro ? -1 : 0}"${dis}>
         <span class="box"></span><span class="t">${lab}</span>
         <span class="pt">${f.score}</span></div>`;
@@ -665,7 +712,7 @@
         `<button type="button" class="fk-opt" data-k="${esc(f.k)}" data-v="${esc(o.v)}"
            aria-pressed="${v == o.v}"${ro ? ' disabled' : ''}>${esc(L(o.n, this.lang) || o.v)}
            <em>${f.score[o.v] || 0}</em></button>`).join('');
-      return `<div class="fk-row col${flag}" data-fk="${esc(f.k)}">
+      return `<div class="fk-row col${flag}${this._mineMap && this._mineMap[f.k] ? ' fk-mine' + (this._mineMap[f.k].done ? ' ok' : '') : ''}" data-fk="${esc(f.k)}">
         <span class="t">${lab}${f.req ? ' <span style="color:var(--red-500)">*</span>' : ''}</span>
         <div class="fk-opts sm">${opts}</div></div>`;
     }
@@ -1165,7 +1212,9 @@
     }
 
     const bad = (this.flagged || []).indexOf(f.k) >= 0 ? ' bad' : '';
-    return `<div class="fk-f${bad}" data-fk="${esc(f.k)}">
+    const mm = this._mineMap ? this._mineMap[f.k] : null;
+    const must = mm ? ` fk-mine${mm.done ? ' ok' : ''}" data-must="${esc(T(mm.done ? 'mustTagDone' : 'mustTag', this.lang))}` : '';
+    return `<div class="fk-f${bad}${must}" data-fk="${esc(f.k)}">
       <label for="${id}">${esc(lab)}${f.req ? ' <span style="color:var(--red-500)">*</span>' : ''}${star}</label>
       ${f.hint ? `<p class="hint">${esc(L(f.hint, this.lang))}</p>` : ''}
       ${body}</div>`;
@@ -1231,6 +1280,8 @@
 
   FormKit.prototype.render = function (el) {
     const ctx = this.ctx(), c = this.computed();
+    this._mineMap = {};
+    this.mine(null, ctx).forEach(m => { this._mineMap[m.k] = m; });
     /* แถบบนหัวแสดงตัวเลขที่ต้องเห็นตลอดขณะกรอก
        ฟอร์มที่มีคะแนนรวม (FRAE) ใช้ score · ฟอร์มอื่นระบุเองที่ ui.headline (SDF ใช้ชั่วโมง FTL) */
     const hl = this.def.ui && this.def.ui.headline;
@@ -1261,17 +1312,24 @@
         </div>` : ''}
         <nav class="fk-tabbar" role="tablist" aria-label="${esc(T('sections', this.lang))}">` + tabs.map((t, n) => {
           const on = t.k === this.tab;
-          const tag = t.miss ? `<span class="b">${t.miss}</span>`
+          /* ป้ายจำนวนจุดที่ผู้ใช้ขั้นนี้ต้องกรอกในแท็บนี้ — เหลืองยังไม่ครบ เขียวครบแล้ว แดงเมื่อกดส่งแล้วยังขาด */
+          const must = !t.mineTot ? '' : !t.mineLeft
+              ? `<span class="must ok">✓ ${esc(T('mustDone', this.lang, t.mineTot))}</span>`
+              : `<span class="must${this.flagged && this.flagged.length ? ' bad' : ''}">${esc(t.mineLeft === t.mineTot
+                  ? T('mustAll', this.lang, t.mineTot) : T('mustLeft', this.lang, t.mineLeft, t.mineTot))}</span>`;
+          const tag = must ? must
+                    : t.miss ? `<span class="b">${t.miss}</span>`
                     : t.score ? `<span class="b">+${t.score}</span>`
                     : t.st === 'done' ? `<span class="b tick" aria-hidden="true">✓</span>` : '';
-          const say = t.miss ? T('stMiss', this.lang, t.miss)
+          const say = t.mineTot ? (t.mineLeft ? T('mustLeft', this.lang, t.mineLeft, t.mineTot) : T('mustDone', this.lang, t.mineTot))
+                    : t.miss ? T('stMiss', this.lang, t.miss)
                     : t.score ? T('stScore', this.lang, t.score)
                     : T(t.st === 'done' ? 'stDone' : 'stIdle', this.lang);
           return `<button type="button" role="tab" class="fk-tab ${t.st}" data-tab="${esc(t.k)}"
              aria-selected="${on}" tabindex="${on ? 0 : -1}"
              aria-label="${n + 1}. ${esc(t.n)} — ${say}">
              <span class="i">${n + 1}</span><span class="nm">${esc(t.n)}</span>${tag}</button>`;
-        }).join('') + `</nav>${this.def.ui && this.def.ui.sumbar
+        }).join('') + `</nav>${this.mustSummary(tabs)}${this.def.ui && this.def.ui.sumbar
           ? `<div class="fk-sumbar">${esc(fillText(L(this.def.ui.sumbar, this.lang), Object.assign({}, this.data, c)))}</div>` : ''}</div>`;
 
       // gate ระดับ stop ต้องเห็นทุกแท็บ ที่เหลือรวมไว้หน้าสรุป
@@ -1294,6 +1352,8 @@
       </div>`;
 
     } else {
+      const mn = this.mine(null, ctx);
+      html += this.mustSummary([{ mineTot: mn.length, mineLeft: mn.filter(x => !x.done).length }]);
       for (const g of this.gates()) html += this.gateHtml(g);
       if (scored) {
         const b = this.band();
