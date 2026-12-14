@@ -179,6 +179,14 @@
     this.fields = {};
     (def.sections || []).forEach(s => (s.fields || []).forEach(f => { this.fields[f.k] = f; f.__sec = s; }));
 
+    /* ใบเก่าที่ช่องนี้ยังเป็นไฟล์เดี่ยว (type file เดิม — EFC.attach) อ่านเป็นรายการเอกสารแนบหนึ่งรายการ
+       ช่องเดิมที่ถอดออกจากนิยามแล้ว (VSR.photo1/2 · ติดธง legacy) ยังขึ้นในกล่องด้านขวาถ้ามีไฟล์ แต่ไม่วาดเป็นช่องในฟอร์ม */
+    Object.keys(this.fields).forEach(k => {
+      const v = this.data[k];
+      if (this.fields[k].type === 'attachments' && v && !Array.isArray(v) && typeof v === 'object' && v.id)
+        this.data[k] = [Object.assign({ kind: 'file', no: 1 }, v)];
+    });
+
     // ค่าตั้งต้น — ใส่ตอนสร้าง ไม่ใช่ตอนเรนเดอร์
     // จะได้นับเป็น "ตอบแล้ว" และติดไปกับใบที่ส่งออกแม้ผู้กรอกไม่ได้แตะช่องนั้น
     Object.keys(this.fields).forEach(k => {
@@ -1250,7 +1258,7 @@
   /* ช่องที่ตั้ง half:true จะจับคู่กันเป็นสองคอลัมน์
      ใช้กับคู่ที่อ่านคู่กันถึงจะเข้าใจ เช่น เวลาออก–เวลาถึง */
   FormKit.prototype.fieldsHtml = function (s, ctx) {
-    const live = (s.fields || []).filter(f => evalCond(f.showIf, ctx) && !(this.side && f.type === 'attachments'));
+    const live = (s.fields || []).filter(f => evalCond(f.showIf, ctx) && !(this.side && f.type === 'attachments') && !f.legacyFile);
     let out = '', pair = [];
     const flush = () => {
       if (!pair.length) return;

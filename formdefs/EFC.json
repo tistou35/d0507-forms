@@ -28,7 +28,8 @@
     "th": "ลงนาม",
     "en": "Sign"
    }
-  ]
+  ],
+  "lists": true
  },
  "parties": [
   {
@@ -894,16 +895,15 @@
     },
     {
      "k": "attach",
-     "type": "file",
+     "type": "attachments",
      "label": {
-      "th": "แนบรายงานผล (PDF)",
-      "en": "Attach result report (PDF)"
+      "th": "เอกสารแนบ — รายงานผล ใบคะแนน หรือเอกสารประกอบ",
+      "en": "Attachments — result report, score sheet or supporting documents"
      },
      "hint": {
-      "th": "ใบคะแนน ใบรายงานผล หรือเอกสารประกอบ — ไฟล์ขึ้นไปเก็บใน Drive ของใบนี้ทันทีที่เลือก",
-      "en": "Score sheet, result report or supporting document — uploaded to this record’s Drive folder as soon as you choose it"
-     },
-     "accept": "application/pdf,image/*"
+      "th": "แนบลิงก์ (URL) หรืออัปโหลดได้หลายไฟล์ — เก็บใน Drive โฟลเดอร์ EFC ในโฟลเดอร์ย่อยชื่อเลขที่ของใบนี้ · ไฟล์ละไม่เกิน 12 MB",
+      "en": "Add links (URL) or upload several files — stored in the EFC Drive folder, in a subfolder named after this record's tracking number. Max 12 MB per file."
+     }
     },
     {
      "k": "htName",

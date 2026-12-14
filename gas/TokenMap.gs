@@ -1291,8 +1291,8 @@ var TOKEN_MAP = {
       },
       {
         "tok": "{{attach}}",
-        "label": "Attach result report (PDF)",
-        "labelTh": "แนบรายงานผล (PDF)",
+        "label": "Attachments — result report, score sheet or supporting documents",
+        "labelTh": "เอกสารแนบ — รายงานผล ใบคะแนน หรือเอกสารประกอบ",
         "sign": false
       },
       {
@@ -4044,6 +4044,13 @@ var TOKEN_MAP = {
         "sign": true
       }
     ],
-    "manual": []
+    "manual": [
+      {
+        "tok": "{{photos}}",
+        "label": "Photos / supporting documents (optional)",
+        "labelTh": "รูปถ่าย / เอกสารประกอบ (ถ้ามี)",
+        "sign": false
+      }
+    ]
   }
 };

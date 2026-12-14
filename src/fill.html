@@ -372,7 +372,9 @@ function boot(){
     onChange:()=>{ A.draftSave(code, FK.data); renderFoot(); paintSide(); },
     /* เอกสารแนบชนิด attachments — จอง id ของใบไว้ตั้งแต่ไฟล์แรก (เก็บในร่าง) ไฟล์จึงลงโฟลเดอร์ของใบนี้
        ตั้งแต่ก่อนส่ง ตอนส่งใช้ id เดิม แล้วตัวส่งออกเปลี่ยนชื่อโฟลเดอร์เป็นเลขที่ของใบ */
-    attachSub:()=>{ if(!FK.data._sid){ FK.data._sid=A.db.collection('submissions').doc().id; A.draftSave(code, FK.data); }
+    /* ไม่ได้เข้าสู่ระบบ (VSR รายงานไม่ระบุตัว · ผู้กรอกแบบ guest) — ตัวส่งออกไม่ยอมเปิดโฟลเดอร์ของใบให้ผู้ไม่ระบุตัว
+       ไฟล์จึงไปที่โฟลเดอร์ Attachments รวมของฟอร์มแบบเดิม */
+    attachSub:()=>{ if(!A.signedIn()) return null; if(!FK.data._sid){ FK.data._sid=A.db.collection('submissions').doc().id; A.draftSave(code, FK.data); }
       return FK.data._sid; },
     upload:async f=>{const r=await A.gas('attach',Object.assign({code:DEF.code},f));
       return r.ok?r.result:{error:r.error};},
