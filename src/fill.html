@@ -39,11 +39,14 @@ table.aftbl tr:last-child th,table.aftbl tr:last-child td{border-bottom:0}
 </style>
 </head><body>
 @@TOPBAR@@
-<main class="main" style="max-width:860px;margin:0 auto">
-  <div id="revnote"></div>
-  <div id="head"></div>
-  <div id="form"></div>
-  <div id="foot"></div>
+<main class="main" id="mainw" style="max-width:860px;margin:0 auto">
+  <div class="maincol">
+    <div id="revnote"></div>
+    <div id="head"></div>
+    <div id="form"></div>
+    <div id="foot"></div>
+  </div>
+  <aside class="sidecol" id="side" hidden></aside>
 </main>
 
 <dialog id="rv"><form method="dialog">
@@ -365,8 +368,8 @@ function boot(){
     if (d) { keep = Object.assign({}, keep, d.data, sesSeed()); DRAFT_AT = d.at; }
   }
   selfFill(keep);
-  FK=new FormKit(DEF,{party:partyOf(),lang:A.lang,data:keep,
-    onChange:()=>{ A.draftSave(code, FK.data); renderFoot(); },
+  FK=new FormKit(DEF,{party:partyOf(),side:true,lang:A.lang,data:keep,
+    onChange:()=>{ A.draftSave(code, FK.data); renderFoot(); paintSide(); },
     /* เอกสารแนบชนิด attachments — จอง id ของใบไว้ตั้งแต่ไฟล์แรก (เก็บในร่าง) ไฟล์จึงลงโฟลเดอร์ของใบนี้
        ตั้งแต่ก่อนส่ง ตอนส่งใช้ id เดิม แล้วตัวส่งออกเปลี่ยนชื่อโฟลเดอร์เป็นเลขที่ของใบ */
     attachSub:()=>{ if(!FK.data._sid){ FK.data._sid=A.db.collection('submissions').doc().id; A.draftSave(code, FK.data); }
@@ -375,6 +378,7 @@ function boot(){
       return r.ok?r.result:{error:r.error};},
     pull:(f,month,fk,opts)=>PULL[f.action] ? PULL[f.action](f,month,fk,opts) : null});
   FK.render(document.getElementById('form'));
+  paintSide();
   proxyBar();
   if(F.abbr==='ARF' && !SES_ID) document.getElementById('form').insertAdjacentHTML('afterbegin',
     `<div class="fk-gate warn" style="margin:18px 0 0"><span><b>${A.esc(A.L({th:'ไม่ได้สแกน QR ของคาบเรียน',en:'No session QR'}))}</b> — ${
@@ -904,6 +908,14 @@ function review(){
   }));
   sync();
   okb.addEventListener('click', e=>{ e.preventDefault(); if(okb.disabled) return; dlg.close(); send(); });
+}
+
+/* กล่องเอกสารแนบด้านขวา — มีเฉพาะฟอร์มที่มีช่องชนิด attachments (MOC) เห็นและแนบได้จากทุกแท็บ */
+function paintSide(){
+  const side=document.getElementById('side');
+  if(!side || !FK) return;
+  FK.renderSide(side);
+  document.getElementById('mainw').classList.toggle('withside', !side.hidden);
 }
 
 /* ── ส่งจริง ───────────────────────────────────────────────

@@ -155,6 +155,9 @@
     /* โฟลเดอร์ของใบนี้ใน Drive สำหรับไฟล์แนบชนิด attachments — หน้าที่เรียกเป็นคนบอก
        (หน้ากรอก: id ของใบที่จองไว้ก่อนส่ง · หน้าอนุมัติ: id ของใบจริง) ไม่มี = โฟลเดอร์ Attachments รวมของฟอร์ม */
     this.attachSub = opts.attachSub || null;
+    /* side:true — หน้านี้มีกล่องเอกสารแนบด้านขวา (renderSide) ช่องชนิด attachments ไม่วาดในแท็บ
+       ไปอยู่ในกล่องแทน เห็นและแนบได้จากทุกแท็บ */
+    this.side = !!opts.side;
     this.pull = opts.pull || null;          // ดึงข้อมูลจากระบบอื่นมาเติม (ฟิลด์ชนิด pull) — หน้าที่เรียกเป็นคนต่อระบบ
     this._pullMsg = {};
     this.data = opts.data || {};
@@ -1178,6 +1181,7 @@
     // hideOthers = ฝ่ายอื่นไม่ต้องเห็นส่วนนี้เลย ต่างจาก blind ที่ยังขึ้นกล่องอธิบาย
     // ใช้กับส่วนอนุมัติ — คนกรอกไม่ต้องเห็นช่องที่ตัวเองแตะไม่ได้
     if (s.hideOthers && !mine) return '';
+    if (this.side && (s.fields || []).length && (s.fields || []).every(f => f.type === 'attachments')) return '';
     const pn = (this.def.parties || []).find(p => p.k === s.party);
     const hidden = s.blind && !mine;
     return `<section class="fk-sec">
@@ -1194,7 +1198,7 @@
   /* ช่องที่ตั้ง half:true จะจับคู่กันเป็นสองคอลัมน์
      ใช้กับคู่ที่อ่านคู่กันถึงจะเข้าใจ เช่น เวลาออก–เวลาถึง */
   FormKit.prototype.fieldsHtml = function (s, ctx) {
-    const live = (s.fields || []).filter(f => evalCond(f.showIf, ctx));
+    const live = (s.fields || []).filter(f => evalCond(f.showIf, ctx) && !(this.side && f.type === 'attachments'));
     let out = '', pair = [];
     const flush = () => {
       if (!pair.length) return;
@@ -1368,6 +1372,65 @@
     return true;
   }
 
+  /* ปุ่มของเอกสารแนบ (เพิ่มลิงก์ · อัปโหลด · เอาออก) — ใช้ทั้งในฟอร์มและในกล่องด้านข้าง */
+  FormKit.prototype.bindAttach = function (el, rerender) {
+    const self = this;
+    /* เอกสารแนบหลายรายการ — ลิงก์ หรือไฟล์ (เลือกได้หลายไฟล์พร้อมกัน) ขึ้นโฟลเดอร์ของใบนั้นใน Drive */
+  const attMsg = (k, t, bad) => { const m = el.querySelector(`[data-fm="${CSS.escape(k)}"]`);
+      if (m) { m.textContent = t; m.className = 'fk-file-msg' + (bad ? ' bad' : ''); } };
+    const attPush = (k, it) => {
+      const cur = Array.isArray(self.data[k]) ? self.data[k].slice() : [];
+      cur.push(Object.assign(it, { at: new Date().toISOString() }));
+      self.set(k, cur);
+    };
+    el.querySelectorAll('[data-attadd]').forEach(b =>
+      b.addEventListener('click', () => {
+        const k = b.dataset.attadd;
+        const u = el.querySelector(`[data-atturl="${CSS.escape(k)}"]`), n = el.querySelector(`[data-attnm="${CSS.escape(k)}"]`);
+        const url = String(u && u.value || '').trim();
+        if (!/^https?:\/\/[^\s]+$/i.test(url)) { attMsg(k, self.lang === 'en' ? 'Enter a link that starts with http:// or https://' : 'ใส่ลิงก์ที่ขึ้นต้นด้วย http:// หรือ https://', true); return; }
+        attPush(k, { kind: 'url', url, name: String(n && n.value || '').trim().slice(0, 160) || url });
+        if (u) u.value = ''; if (n) n.value = '';
+        attMsg(k, '');
+        rerender();
+      }));
+    el.querySelectorAll('[data-attx]').forEach(b =>
+      b.addEventListener('click', () => {
+        const k = b.dataset.attx, cur = Array.isArray(self.data[k]) ? self.data[k].slice() : [];
+        cur.splice(Number(b.dataset.ix), 1);
+        self.set(k, cur); rerender();
+      }));
+    el.querySelectorAll('input[data-attfu]').forEach(i =>
+      i.addEventListener('change', async () => {
+        const k = i.dataset.attfu, files = Array.from(i.files || []);
+        if (!files.length) return;
+        if (!self.upload) { attMsg(k, 'หน้านี้ยังไม่ได้ตั้งตัวอัปโหลด', true); return; }
+        const max = (self.fields[k] || {}).max || 12 * 1024 * 1024;
+        const sub = typeof self.attachSub === 'function' ? self.attachSub() : self.attachSub;
+        let done = 0; const errs = [];
+        for (const file of files) {
+          if (file.size > max) { errs.push(file.name + ': ' + (self.lang === 'en' ? 'larger than ' : 'ใหญ่เกิน ') + fileSize(max)); continue; }
+          attMsg(k, (self.lang === 'en' ? 'Uploading ' : 'กำลังอัปโหลด ') + file.name + ' (' + (done + errs.length + 1) + '/' + files.length + ')…');
+          try {
+            const b64 = await new Promise((res, rej) => {
+              const r = new FileReader();
+              r.onload = () => res(String(r.result).split(',')[1] || '');
+              r.onerror = () => rej(new Error('อ่านไฟล์ไม่ได้'));
+              r.readAsDataURL(file);
+            });
+            const out = await self.upload({ name: file.name, mime: file.type, size: file.size, b64, subId: sub || '' });
+            if (!out || !out.id) throw new Error((out && out.error) || 'อัปโหลดไม่สำเร็จ');
+            attPush(k, { kind: 'file', id: out.id, name: out.name || file.name, size: out.size || file.size,
+                         mime: file.type || '', url: out.url || '', dir: out.dir || '' });
+            done++;
+          } catch (e) { errs.push(file.name + ': ' + (e.message || String(e))); }
+        }
+        i.value = '';
+        rerender();
+        attMsg(k, errs.join(' · '), !!errs.length);
+      }));
+  };
+
   FormKit.prototype.bind = function (el) {
     const self = this;
     const rerender = () => self.render(el);
@@ -1516,57 +1579,7 @@
     el.querySelectorAll('textarea[data-list]').forEach(ta =>
       ta.addEventListener('keydown', e => { if (listEnter(ta, e)) ta.dispatchEvent(new Event('input')); }));
 
-    /* เอกสารแนบหลายรายการ — ลิงก์ หรือไฟล์ (เลือกได้หลายไฟล์พร้อมกัน) ขึ้นโฟลเดอร์ของใบนั้นใน Drive */
-    const attMsg = (k, t, bad) => { const m = el.querySelector(`[data-fm="${CSS.escape(k)}"]`);
-      if (m) { m.textContent = t; m.className = 'fk-file-msg' + (bad ? ' bad' : ''); } };
-    const attPush = (k, it) => {
-      const cur = Array.isArray(self.data[k]) ? self.data[k].slice() : [];
-      cur.push(Object.assign(it, { at: new Date().toISOString() }));
-      self.set(k, cur);
-    };
-    el.querySelectorAll('[data-attadd]').forEach(b =>
-      b.addEventListener('click', () => {
-        const k = b.dataset.attadd;
-        const u = el.querySelector(`[data-atturl="${CSS.escape(k)}"]`), n = el.querySelector(`[data-attnm="${CSS.escape(k)}"]`);
-        const url = String(u && u.value || '').trim();
-        if (!/^https?:\/\/[^\s]+$/i.test(url)) { attMsg(k, self.lang === 'en' ? 'Enter a link that starts with http:// or https://' : 'ใส่ลิงก์ที่ขึ้นต้นด้วย http:// หรือ https://', true); return; }
-        attPush(k, { kind: 'url', url, name: String(n && n.value || '').trim().slice(0, 160) || url });
-        rerender();
-      }));
-    el.querySelectorAll('[data-attx]').forEach(b =>
-      b.addEventListener('click', () => {
-        const k = b.dataset.attx, cur = Array.isArray(self.data[k]) ? self.data[k].slice() : [];
-        cur.splice(Number(b.dataset.ix), 1);
-        self.set(k, cur); rerender();
-      }));
-    el.querySelectorAll('input[data-attfu]').forEach(i =>
-      i.addEventListener('change', async () => {
-        const k = i.dataset.attfu, files = Array.from(i.files || []);
-        if (!files.length) return;
-        if (!self.upload) { attMsg(k, 'หน้านี้ยังไม่ได้ตั้งตัวอัปโหลด', true); return; }
-        const max = (self.fields[k] || {}).max || 12 * 1024 * 1024;
-        const sub = typeof self.attachSub === 'function' ? self.attachSub() : self.attachSub;
-        let done = 0; const errs = [];
-        for (const file of files) {
-          if (file.size > max) { errs.push(file.name + ': ' + (self.lang === 'en' ? 'larger than ' : 'ใหญ่เกิน ') + fileSize(max)); continue; }
-          attMsg(k, (self.lang === 'en' ? 'Uploading ' : 'กำลังอัปโหลด ') + file.name + ' (' + (done + errs.length + 1) + '/' + files.length + ')…');
-          try {
-            const b64 = await new Promise((res, rej) => {
-              const r = new FileReader();
-              r.onload = () => res(String(r.result).split(',')[1] || '');
-              r.onerror = () => rej(new Error('อ่านไฟล์ไม่ได้'));
-              r.readAsDataURL(file);
-            });
-            const out = await self.upload({ name: file.name, mime: file.type, size: file.size, b64, subId: sub || '' });
-            if (!out || !out.id) throw new Error((out && out.error) || 'อัปโหลดไม่สำเร็จ');
-            attPush(k, { kind: 'file', id: out.id, name: out.name || file.name, size: out.size || file.size,
-                         mime: file.type || '', url: out.url || '', dir: out.dir || '' });
-            done++;
-          } catch (e) { errs.push(file.name + ': ' + (e.message || String(e))); }
-        }
-        rerender();
-        if (errs.length) attMsg(k, errs.join(' · '), true);
-      }));
+    self.bindAttach(el, rerender);
 
     /* ตารางความเสี่ยง — กดหนึ่งช่องตั้งสองค่า กดซ้ำช่องเดิมคือยกเลิก
        ต้อง rerender เพราะสีของช่องที่เลือกและข้อความสรุปเปลี่ยนพร้อมกัน */
@@ -1931,7 +1944,8 @@
       (s.fields || []).forEach(f => {
         if (!evalCond(f.showIf, ctx)) return;
         const v = this.data[f.k], src = this.labelOf(f);
-        if (f.type === 'attachments' && Array.isArray(v)) v.forEach(it => { if (it && (it.url || it.id)) out.push(Object.assign({ src }, it)); });
+        const can = !this.readonly && (!this.party || s.party === this.party);
+        if (f.type === 'attachments' && Array.isArray(v)) v.forEach((it, i) => { if (it && (it.url || it.id)) out.push(Object.assign({ src, _k: f.k, _i: i, _rm: can }, it)); });
         if (f.type === 'file' && v && v.id) out.push(Object.assign({ kind: 'file', src }, v));
       });
     });
@@ -1955,32 +1969,113 @@
     return null;
   }
 
-  /* กล่องเอกสารแนบ — รายการด้านบน กดเลือกแล้วดูตัวอย่างด้านล่าง ปุ่มขยายเปิดเต็มจอ
-     วาดใหม่เฉพาะเมื่อรายการเปลี่ยน (หน้าอนุมัติเรียก paint ทุกครั้งที่พิมพ์ ถ้าวาดทุกครั้งกรอบดูตัวอย่างจะโหลดใหม่ตลอด) */
+  /* กล่องเอกสารแนบด้านขวา — หัวกล่อง · ช่องเพิ่มเอกสาร (ฝ่ายที่แนบได้) · รายการ · ดูตัวอย่าง · ขยายเต็มจอ
+     โครงกล่องสร้างครั้งเดียว แต่ละส่วนวาดใหม่เฉพาะเมื่อเปลี่ยน — หน้าอนุมัติเรียกทุกครั้งที่พิมพ์
+     ถ้าวาดทั้งกล่องทุกครั้ง กรอบดูตัวอย่างจะโหลดใหม่ตลอด และลิงก์ที่พิมพ์ค้างในช่องเพิ่มจะหาย
+     จอแคบ (≤ 760px) กล่องเป็นแผ่นเลื่อนออกจากขวา เปิดด้วยปุ่มลอย "เอกสารแนบ" */
+  FormKit.prototype.renderSide = function (el) {
+    const self = this, ctx = this.ctx(), en = this.lang === 'en';
+    const edit = [];
+    if (!this.readonly) (this.def.sections || []).forEach(s => {
+      if (this.party && s.party !== this.party) return;
+      if (!evalCond(s.showIf, ctx)) return;
+      (s.fields || []).forEach(f => { if (f.type === 'attachments' && evalCond(f.showIf, ctx)) edit.push(f); });
+    });
+    const items = this.attachItems();
+    if (!items.length && !edit.length) { el.hidden = true; sideFab(el, 0, en, true); return; }
+    el.hidden = false;
+    if (!el.querySelector('.fk-side')) {
+      el.innerHTML = `<div class="fk-side"><div class="fk-side-h"></div><div class="fk-side-add"></div><div class="fk-side-v"></div></div>`;
+      el._fkSig = el._fkAdd = null;
+    }
+    const dir = (items.find(i => i.dir) || {}).dir;
+    el.querySelector('.fk-side-h').innerHTML = `<b>${en ? 'Attachments' : 'เอกสารแนบ'} (${items.length})</b>${
+      dir ? `<a href="https://drive.google.com/drive/folders/${esc(dir)}" target="_blank" rel="noopener">${en ? 'Drive folder' : 'โฟลเดอร์ใน Drive'} ↗</a>` : ''}
+      <button type="button" class="fk-side-close" aria-label="${en ? 'Close' : 'ปิด'}">✕</button>`;
+    el.querySelector('.fk-side-close').addEventListener('click', () => el.classList.remove('open'));
+
+    const rerender = () => {
+      self.renderSide(el);
+      if (self._el && self._el !== el) self.render(self._el);     // ตัวนับบนแท็บ / ข้อความสรุปของฟอร์มให้ตรง
+    };
+    const addSig = edit.map(f => f.k).join(',') + '|' + this.lang;
+    const add = el.querySelector('.fk-side-add');
+    if (el._fkAdd !== addSig) {
+      el._fkAdd = addSig;
+      add.hidden = !edit.length;
+      add.innerHTML = edit.map(f => `<div class="fk-side-addf" data-fk="${esc(f.k)}">
+        ${edit.length > 1 || f.label ? `<p class="lb">${esc(this.labelOf(f))}</p>` : ''}
+        <div class="fk-att-add">
+          <input type="url" data-atturl="${esc(f.k)}" placeholder="https://…" aria-label="URL">
+          <input type="text" data-attnm="${esc(f.k)}" placeholder="${en ? 'Title (optional)' : 'ชื่อเอกสาร (ไม่บังคับ)'}" aria-label="${en ? 'Title' : 'ชื่อเอกสาร'}">
+          <button type="button" class="fk-file-x" data-attadd="${esc(f.k)}">${en ? 'Add link' : 'เพิ่มลิงก์'}</button>
+          <label class="fk-file-pick">
+            <input type="file" data-attfu="${esc(f.k)}" hidden multiple${f.accept ? ` accept="${esc(f.accept)}"` : ''}>
+            <span>${en ? 'Upload files' : 'อัปโหลดไฟล์'}</span>
+          </label>
+        </div>
+        ${f.hint ? `<p class="hint">${esc(L(f.hint, this.lang))}</p>` : ''}
+        <div class="fk-file-msg" data-fm="${esc(f.k)}"></div></div>`).join('');
+      this.bindAttach(add, rerender);
+    }
+    FormKit.viewer(el.querySelector('.fk-side-v'), items, {
+      lang: this.lang,
+      onRemove: it => {
+        const cur = Array.isArray(self.data[it._k]) ? self.data[it._k].slice() : [];
+        cur.splice(it._i, 1); self.set(it._k, cur); rerender();
+      },
+    });
+    sideFab(el, items.length, en, false);
+    /* ยึดกล่องกับจอ ตรงคอลัมน์ขวาของ grid — คำนวณใหม่ทุกครั้งที่ขนาดจอเปลี่ยน */
+    const place = () => {
+      const m = el.parentElement;
+      if (!m || !m.classList.contains('withside') || global.innerWidth <= 760) { el.style.left = el.style.width = ''; return; }
+      const cs = getComputedStyle(m), cols = cs.gridTemplateColumns.split(' '), r = m.getBoundingClientRect();
+      const w = parseFloat(cols[cols.length - 1]) || 360;
+      el.style.width = w + 'px';
+      el.style.left = (r.right - parseFloat(cs.paddingRight || 0) - w) + 'px';
+    };
+    if (!el._fkPlace) { el._fkPlace = place; global.addEventListener('resize', () => el._fkPlace()); }
+    global.requestAnimationFrame(place);
+  };
+
+  /* ปุ่มลอยเปิดกล่องเอกสารแนบบนจอแคบ — มีปุ่มเดียวต่อหน้า */
+  function sideFab(el, n, en, hide) {
+    let b = document.getElementById('fkSideFab');
+    if (!b) {
+      b = document.createElement('button');
+      b.type = 'button'; b.id = 'fkSideFab'; b.className = 'fk-side-fab';
+      b.addEventListener('click', () => el.classList.toggle('open'));
+      document.body.appendChild(b);
+    }
+    b.hidden = hide;
+    b.innerHTML = `${ICON_FILE}<span>${en ? 'Attachments' : 'เอกสารแนบ'} (${n})</span>`;
+  }
+
+  /* รายการ + ดูตัวอย่าง + ขยายเต็มจอ — วาดใหม่เฉพาะเมื่อรายการเปลี่ยน */
   FormKit.viewer = function (el, items, opts) {
     opts = opts || {};
     const lang = opts.lang || (global.D0507 && global.D0507.lang) || 'th', en = lang === 'en';
-    const sig = JSON.stringify(items.map(i => [i.id || '', i.url || '', i.name || '']));
+    const sig = JSON.stringify([lang, items.map(i => [i.id || '', i.url || '', i.name || '', !!i._rm])]);
     if (el._fkSig === sig) return;
     el._fkSig = sig;
-    if (!items.length) { el.innerHTML = ''; el.hidden = true; return; }
-    el.hidden = false;
+    if (!items.length) {
+      el.innerHTML = `<p class="fk-side-empty">${en ? 'No attachments yet' : 'ยังไม่มีเอกสารแนบ'}</p>`;
+      return;
+    }
     let cur = Math.min(el._fkCur || 0, items.length - 1);
-    const dir = (items.find(i => i.dir) || {}).dir;
-    el.innerHTML = `<div class="fk-side">
-      <div class="fk-side-h"><b>${en ? 'Attachments' : 'เอกสารแนบ'} (${items.length})</b>${
-        dir ? `<a href="https://drive.google.com/drive/folders/${esc(dir)}" target="_blank" rel="noopener">${en ? 'Drive folder' : 'โฟลเดอร์ใน Drive'} ↗</a>` : ''}</div>
-      <ol class="fk-side-list">${items.map((it, ix) => `<li><button type="button" data-vi="${ix}" aria-current="${ix === cur}">
+    el.innerHTML = `<ol class="fk-side-list">${items.map((it, ix) => `<li><button type="button" data-vi="${ix}" aria-current="${ix === cur}">
         <span class="ic">${it.kind === 'url' ? ICON_LINK : ICON_FILE}</span>
-        <span class="nm">${esc(it.name || it.url || '')}<small>${esc(it.src || '')}${it.size ? ' · ' + fileSize(it.size) : ''}</small></span></button></li>`).join('')}</ol>
+        <span class="nm">${esc(it.name || it.url || '')}<small>${esc(it.src || '')}${it.size ? ' · ' + fileSize(it.size) : ''}</small></span></button>${
+        it._rm && opts.onRemove ? `<button type="button" class="rm" data-vr="${ix}" title="${en ? 'Remove' : 'เอาออก'}" aria-label="${en ? 'Remove' : 'เอาออก'} ${esc(it.name || '')}">✕</button>` : ''}</li>`).join('')}</ol>
       <div class="fk-side-bar"><span class="t"></span>
         <a class="op" target="_blank" rel="noopener">${en ? 'Open in new tab' : 'เปิดแท็บใหม่'} ↗</a>
-        <button type="button" class="ex" title="${en ? 'Expand' : 'ขยาย'}" aria-label="${en ? 'Expand' : 'ขยาย'}">
+        <button type="button" class="ex" title="${en ? 'Expand' : 'ขยาย'}">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
           ${en ? 'Expand' : 'ขยาย'}</button></div>
-      <div class="fk-side-pv"></div></div>`;
+      <div class="fk-side-pv"></div>`;
 
-    const pvHtml = (it, big) => {
+    const pvHtml = it => {
       const p = previewOf(it);
       if (p && p.img && !p.frame) return `<img src="${esc(p.img)}" alt="${esc(it.name || '')}">`;
       if (p && p.frame) return `<iframe src="${esc(p.frame)}" title="${esc(it.name || '')}" loading="lazy" allow="autoplay"></iframe>`;
@@ -1996,10 +2091,14 @@
       el.querySelector('.fk-side-pv').innerHTML = pvHtml(it);
     };
     el.querySelectorAll('[data-vi]').forEach(b => b.addEventListener('click', () => show(Number(b.dataset.vi))));
+    el.querySelectorAll('[data-vr]').forEach(b => b.addEventListener('click', () => {
+      const it = items[Number(b.dataset.vr)];
+      if (global.confirm((en ? 'Remove ' : 'เอา ') + (it.name || it.url || '') + (en ? ' from this form?' : ' ออกจากใบนี้?'))) opts.onRemove(it);
+    }));
     el.querySelector('.ex').addEventListener('click', () => expand());
     show(cur);
 
-    /* ขยายเต็มจอ — มีลูกศรเลื่อนไปไฟล์ก่อน/ถัดไป · Esc หรือปุ่มปิดกลับมาที่เดิม */
+    /* ขยายเต็มจอ — ลูกศรเลื่อนไปไฟล์ก่อน/ถัดไป · Esc หรือปุ่มปิดกลับมาที่เดิม */
     function expand() {
       const ov = document.createElement('div');
       ov.className = 'fk-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
@@ -2011,7 +2110,7 @@
             <button type="button" data-mv="1" ${cur === items.length - 1 ? 'disabled' : ''} aria-label="${en ? 'Next' : 'ถัดไป'}">›</button>
             <a href="${esc(it.url || '#')}" target="_blank" rel="noopener">${en ? 'Open in new tab' : 'เปิดแท็บใหม่'} ↗</a>
             <button type="button" class="x" aria-label="${en ? 'Close' : 'ปิด'}">✕ ${en ? 'Close' : 'ปิด'}</button></div>
-          <div class="fk-ov-b">${pvHtml(it, true)}</div>`;
+          <div class="fk-ov-b">${pvHtml(it)}</div>`;
         ov.querySelectorAll('[data-mv]').forEach(b => b.addEventListener('click', () => { cur += Number(b.dataset.mv); show(cur); paint(); }));
         ov.querySelector('.x').addEventListener('click', close);
         ov.querySelector('.x').focus();

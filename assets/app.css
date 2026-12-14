@@ -711,34 +711,55 @@ a.gf:hover{border-color:var(--navy-900);color:var(--navy-900)}
 .fk-tta .fk-lbar span{display:none}
 @media print{ .fk-lbar{display:none} }
 
-/* ── กล่องเอกสารแนบด้านข้าง (หน้าอนุมัติ · หน้าดูใบ) ───────── */
-.withside{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,420px);gap:20px;
-  max-width:1360px !important;align-items:start}
+/* ── กล่องเอกสารแนบด้านขวา (หน้ากรอก · หน้าอนุมัติ · หน้าดูใบ) ──────
+   ค้างอยู่ด้านขวาเต็มความสูงจอ ไม่เลื่อนตามหน้า เห็นทุกแท็บ · จอแคบเป็นแผ่นเลื่อนออกจากขวา */
+.withside{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,32vw,460px);gap:20px;
+  max-width:1440px !important;align-items:start}
 .sidecol[hidden]{display:none !important}
-.withside .sidecol{position:sticky;top:76px;max-height:calc(100vh - 92px);display:flex}
+/* คอลัมน์ขวาของ grid เป็นที่ว่างไว้ ตัวกล่องยึดกับจอ (fixed) — ตำแหน่งซ้าย/ความกว้างตั้งจาก JS ตามคอลัมน์นั้น
+   (sticky ใช้ไม่ได้: เลื่อนจนสุดหน้า กล่องถูกดันขึ้นไปใต้แถบบนเพราะฟอร์มจบก่อนกล่อง) */
+.withside .sidecol{position:fixed;top:76px;bottom:16px;display:flex;min-height:0;z-index:10}
+@media (max-width:1000px){ .withside .sidecol{bottom:84px} }
 .fk-side{border:1px solid var(--border-light);border-radius:12px;background:var(--surface);
-  display:flex;flex-direction:column;min-height:0;width:100%;overflow:hidden}
-.fk-side-h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;
+  display:flex;flex-direction:column;min-height:0;width:100%;overflow:hidden;box-shadow:var(--sh-sm)}
+.fk-side-h{display:flex;align-items:center;gap:8px;padding:12px 16px;flex:none;
   background:var(--navy-900);color:#fff;font-size:14px}
+.fk-side-h b{flex:1}
 .fk-side-h a{color:#fff;font-size:12px;opacity:.85}
+.fk-side-close{display:none;min-width:32px;min-height:32px;border:1px solid rgba(255,255,255,.4);border-radius:8px;
+  background:none;color:#fff;cursor:pointer}
+.fk-side-add{flex:none;padding:12px;border-bottom:1px solid var(--border-light);background:var(--g-50);
+  display:flex;flex-direction:column;gap:12px}
+.fk-side-add[hidden]{display:none}
+.fk-side-add .lb{font-size:12px;font-weight:600;color:var(--fg-2);margin:0 0 4px}
+.fk-side-add .hint{font-size:11px;color:var(--g-500);margin:4px 0 0}
+.fk-side-add .fk-att-add input{flex:1 1 100%;min-height:36px}
+.fk-side-add .fk-att-add .fk-file-x,.fk-side-add .fk-att-add .fk-file-pick{flex:1 1 0;justify-content:center;min-height:36px}
+.fk-side-v{flex:1;display:flex;flex-direction:column;min-height:0}
+.fk-side-empty{margin:auto;padding:24px;font-size:13px;color:var(--g-400)}
 .fk-side-list{list-style:none;margin:0;padding:8px;display:flex;flex-direction:column;gap:4px;
-  max-height:200px;overflow:auto;border-bottom:1px solid var(--border-light);flex:none}
-.fk-side-list button{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;padding:8px;
+  max-height:30%;overflow:auto;border-bottom:1px solid var(--border-light);flex:none}
+.fk-side-list li{display:flex;gap:4px;align-items:flex-start}
+.fk-side-list [data-vi]{display:flex;gap:8px;align-items:flex-start;flex:1;min-width:0;text-align:left;padding:8px;
   border:1px solid transparent;border-radius:8px;background:none;cursor:pointer;color:var(--fg-1);font-size:13px}
-.fk-side-list button:hover{background:var(--g-50)}
-.fk-side-list button[aria-current="true"]{border-color:var(--sky-500);background:#f0f7ff}
+.fk-side-list [data-vi]:hover{background:var(--g-50)}
+.fk-side-list [data-vi][aria-current="true"]{border-color:var(--sky-500);background:#f0f7ff}
 .fk-side-list .nm{min-width:0;word-break:break-all;font-weight:600}
 .fk-side-list small{display:block;font-weight:400;font-size:11px;color:var(--g-500)}
+.fk-side-list .rm{flex:none;min-width:32px;min-height:32px;margin-top:4px;border:1px solid var(--border-light);
+  border-radius:8px;background:var(--surface);color:var(--g-500);cursor:pointer}
+.fk-side-list .rm:hover{color:var(--red-600);border-color:var(--red-600)}
 .fk-side-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border-light);flex:none}
 .fk-side-bar .t{flex:1;min-width:0;font-size:12px;color:var(--fg-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fk-side-bar .op{font-size:12px;white-space:nowrap}
 .fk-side-bar .ex{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 12px;border-radius:8px;
   border:1px solid var(--border-med);background:var(--surface);cursor:pointer;font-size:12px;color:var(--fg-1)}
-.fk-side-pv{flex:1;min-height:360px;display:flex;background:var(--g-50)}
-.fk-side-pv iframe{border:0;width:100%;min-height:360px;flex:1;background:#fff}
+.fk-side-pv{flex:1;min-height:200px;display:flex;background:var(--g-50)}
+.fk-side-pv iframe{border:0;width:100%;flex:1;background:#fff}
 .fk-side-pv img{max-width:100%;max-height:100%;object-fit:contain;margin:auto}
 .fk-side-na{margin:auto;padding:24px;text-align:center;font-size:13px;color:var(--fg-2)}
 .fk-side-na a{display:block;margin-top:8px;word-break:break-all}
+.fk-side-fab{display:none}
 .fk-ov{position:fixed;inset:0;z-index:1000;background:rgba(13,27,42,.88);display:flex;flex-direction:column}
 .fk-ov-h{display:flex;align-items:center;gap:8px;padding:8px 12px;color:#fff;font-size:13px}
 .fk-ov-h .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -750,13 +771,17 @@ a.gf:hover{border-color:var(--navy-900);color:var(--navy-900)}
 .fk-ov-b iframe{border:0;width:100%;height:100%;background:#fff;border-radius:4px}
 .fk-ov-b img{max-width:100%;max-height:100%;object-fit:contain;margin:auto}
 .fk-ov-b .fk-side-na{background:#fff;border-radius:8px}
-@media (max-width:1100px){
-  .withside{display:flex;flex-direction:column;gap:0}
-  .withside .maincol{order:1}
-  .withside .sidecol{position:static;max-height:none;margin-bottom:16px}
-  .fk-side-pv,.fk-side-pv iframe{min-height:300px}
+@media (max-width:760px){
+  .withside{display:block}
+  .withside .sidecol{position:fixed;top:64px;right:0;left:auto !important;bottom:0;width:min(440px,100vw) !important;height:auto;z-index:900;
+    padding:8px;background:rgba(13,27,42,.35);transform:translateX(100%);transition:transform .2s}
+  .withside .sidecol.open{transform:none}
+  .fk-side-close{display:inline-block}
+  .fk-side-fab:not([hidden]){display:flex;align-items:center;gap:8px;position:fixed;right:16px;bottom:88px;z-index:899;
+    min-height:44px;padding:0 16px;border:0;border-radius:8px;background:var(--navy-900);color:#fff;
+    font-size:13px;box-shadow:var(--sh-lg);cursor:pointer}
 }
-@media print{ .sidecol,.fk-ov{display:none !important} .withside{display:block} }
+@media print{ .sidecol,.fk-ov,.fk-side-fab{display:none !important} .withside{display:block} }
 
 /* ── ปุ่มถ่ายรูปเอกสารแล้วกรอกให้ ───────────────────────────
    อยู่เหนือช่องที่มันเติมให้ ทำเป็นกรอบเส้นประเหมือนปุ่มเลือกไฟล์

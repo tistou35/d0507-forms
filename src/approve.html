@@ -114,7 +114,7 @@ async function boot(){
        ยังปิดงานไม่ได้ = ไม่กดยืนยัน งานรอในคิวจนกว่าจะดำเนินการครบ */
     CLOSURE=!!CUR.closure;
     const party=CUR.party || (DEF.parties||[])[1]?.k;
-    FK=new FormKit(DEF,{party:party,lang:A.lang,data:SUB.data||{},meta:{formRev:SUB.rev||'00'},onChange:()=>paint(),
+    FK=new FormKit(DEF,{party:party,side:true,lang:A.lang,data:SUB.data||{},meta:{formRev:SUB.rev||'00'},onChange:()=>paint(),
     attachSub:()=>SUBREF&&SUBREF.id,
     upload:async f=>{const r=await A.gas('attach',Object.assign({code:DEF.code},f));
       return r.ok?r.result:{error:r.error};}});
@@ -152,7 +152,7 @@ function paint(){
   FK.render(document.getElementById('form'));
   /* เอกสารแนบ — กล่องด้านข้าง เลือกดูทีละไฟล์ ขยายเต็มจอได้ (จอแคบขึ้นไว้เหนือฟอร์ม) */
   const side=document.getElementById('side');
-  FormKit.viewer(side, FK.attachItems(), {lang:A.lang});
+  FK.renderSide(side);
   document.getElementById('mainw').classList.toggle('withside', !side.hidden);
 
   const miss=FK.validate(), stop=FK.blocked();

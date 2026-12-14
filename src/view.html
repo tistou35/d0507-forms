@@ -182,10 +182,10 @@ async function load(){
     return;
   }
   // ใช้ docSpec ตัวเดียวกับที่ส่งไปทำ PDF — หน้าจอกับกระดาษจึงเป็นเนื้อหาชุดเดียวกัน
-  const FK=new FormKit(DEF,{readonly:true,lang:A.lang,data:S.data||{},meta:{formRev:S.rev||'00'}});
+  const FK=new FormKit(DEF,{readonly:true,side:true,lang:A.lang,data:S.data||{},meta:{formRev:S.rev||'00'}});
   const spec=FK.docSpec();
   const side=document.getElementById('side');
-  FormKit.viewer(side, FK.attachItems(), {lang:A.lang});
+  FK.renderSide(side);
   document.getElementById('mainw').classList.toggle('withside', !side.hidden);
   document.getElementById('doc').innerHTML=`<div class="doc">`+
     spec.sections.map(sec=>`<h3>${esc(sec.title)}</h3>`+sec.rows.map(r=>
