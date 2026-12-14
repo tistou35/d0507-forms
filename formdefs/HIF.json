@@ -39,7 +39,8 @@
    "of": 25,
    "th": "คะแนนความเสี่ยง (โอกาส × ความรุนแรง)",
    "en": "Risk score (likelihood × severity)"
-  }
+  },
+  "lists": true
  },
  "parties": [
   {
@@ -146,6 +147,18 @@
      "label": {
       "th": "อธิบายอันตราย สภาพที่ไม่ปลอดภัย หรือต้นเหตุที่อาจก่อให้เกิดอันตราย",
       "en": "Describe the hazard, unsafe condition, or potential source of harm"
+     }
+    },
+    {
+     "k": "attachments",
+     "type": "attachments",
+     "label": {
+      "th": "รูปถ่าย / เอกสารประกอบการแจ้ง",
+      "en": "Photos / supporting documents"
+     },
+     "hint": {
+      "th": "แนบลิงก์ (URL) หรืออัปโหลดรูปถ่ายหรือไฟล์ได้หลายรายการ — เก็บใน Drive โฟลเดอร์ HIF ในโฟลเดอร์ย่อยชื่อเลขที่ของใบนี้ · ไฟล์ละไม่เกิน 12 MB",
+      "en": "Add links (URL) or upload photos and files — stored in the HIF Drive folder, in a subfolder named after this report's tracking number. Max 12 MB per file."
      }
     }
    ],
@@ -394,6 +407,18 @@
      "label": {
       "th": "เลขที่รายงานและสิ่งที่เคยทำไป",
       "en": "Report numbers and what was done then"
+     }
+    },
+    {
+     "k": "smAttach",
+     "type": "attachments",
+     "label": {
+      "th": "เอกสารประกอบการวิเคราะห์",
+      "en": "Analysis supporting documents"
+     },
+     "hint": {
+      "th": "หลักฐานที่ใช้วิเคราะห์ เช่น บันทึกเหตุการณ์ในอดีต รูปถ่าย หรือเอกสารอ้างอิง — เก็บในโฟลเดอร์เดียวกับเอกสารแนบของใบนี้",
+      "en": "Evidence used in the analysis — past occurrence records, photos or references. Stored in this report's attachment folder."
      }
     }
    ],

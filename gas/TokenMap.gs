@@ -2235,6 +2235,18 @@ var TOKEN_MAP = {
     ],
     "manual": [
       {
+        "tok": "{{attachments}}",
+        "label": "Photos / supporting documents",
+        "labelTh": "รูปถ่าย / เอกสารประกอบการแจ้ง",
+        "sign": false
+      },
+      {
+        "tok": "{{smAttach}}",
+        "label": "Analysis supporting documents",
+        "labelTh": "เอกสารประกอบการวิเคราะห์",
+        "sign": false
+      },
+      {
         "tok": "{{acmName}}",
         "label": "Accountable Manager name",
         "labelTh": "ชื่อผู้จัดการฝ่ายรับผิดชอบ",
