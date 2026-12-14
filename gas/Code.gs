@@ -535,7 +535,7 @@ function flatten_(data) {
     /* เอกสารแนบหลายรายการ (attachments) — ในเอกสารพิมพ์เป็นรายการ ชื่อ — ลิงก์ ไม่ใช่จำนวนแถว */
     if (Array.isArray(v) && v.length && v[0] && typeof v[0] === 'object' && v[0].kind && (v[0].url || v[0].id)) {
       out[k] = v.map(function (it, i) {
-        return (i + 1) + '. ' + (it.name || it.url || '') + (it.url ? ' — ' + it.url : '');
+        return (it.no || i + 1) + '. ' + (it.name || it.url || '') + (it.url ? ' — ' + it.url : '');   // เลขเดียวกับที่อ้างในข้อความ
       }).join('\n');
       return;
     }

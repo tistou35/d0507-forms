@@ -474,7 +474,7 @@
        ตัวไฟล์อยู่ใน Drive ของใบนั้น ชื่อไฟล์คือสิ่งที่ใช้ตามหาได้จริง */
     if (f.type === 'file') return (v && v.name) ? String(v.name) : '';
     if (f.type === 'attachments') return (Array.isArray(v) ? v : [])
-      .map((it, i) => (i + 1) + '. ' + (it.name || it.url || '') + (it.url ? ' — ' + it.url : '')).join('\n');
+      .map((it, i) => (it.no || i + 1) + '. ' + (it.name || it.url || '') + (it.url ? ' — ' + it.url : '')).join('\n');
     if (typeof v === 'boolean') return v ? '☑' : '☐';
 
     // ตารางติ๊ก — แสดงเฉพาะข้อที่ติ๊ก พร้อมผลของข้อนั้น
@@ -1380,7 +1380,7 @@
       if (m) { m.textContent = t; m.className = 'fk-file-msg' + (bad ? ' bad' : ''); } };
     const attPush = (k, it) => {
       const cur = Array.isArray(self.data[k]) ? self.data[k].slice() : [];
-      cur.push(Object.assign(it, { at: new Date().toISOString() }));
+      cur.push(Object.assign(it, { no: self.nextAttNo(), at: new Date().toISOString() }));
       self.set(k, cur);
     };
     el.querySelectorAll('[data-attadd]').forEach(b =>
@@ -1435,6 +1435,15 @@
     const self = this;
     const rerender = () => self.render(el);
     self._el = el;
+    /* ช่องข้อความล่าสุดที่ผู้ใช้คลิก — ปุ่มเลขในกล่องเอกสารแนบแทรกข้อความอ้างอิงลงช่องนี้ */
+    if (!el._fkFocus) {
+      el._fkFocus = true;
+      const mark = e => {
+        const t = e.target;
+        if (t && t.matches && t.matches(TEXT_SEL)) self._lastFocus = t;
+      };
+      ['focusin', 'pointerdown', 'keyup'].forEach(ev => el.addEventListener(ev, mark));
+    }
 
     el.querySelectorAll('input[data-k],textarea[data-k]').forEach(i => {
       const f = self.fields[i.dataset.k] || {};
@@ -1937,6 +1946,46 @@
   };
   /* ── เอกสารแนบทั้งใบ สำหรับกล่องด้านข้างของหน้าอนุมัติ / หน้าดูใบ ─────────────
      รวมทุกช่องชนิด attachments และ file ที่ผ่าน showIf พร้อมป้ายของช่อง (ใครแนบในส่วนไหน) */
+  /* เลขเอกสารแนบ — ต่อจากเลขสูงสุดของทุกช่อง attachments ในใบ ไม่นำเลขที่เอาออกไปแล้วกลับมาใช้
+     ข้อความที่อ้าง [เอกสารแนบ 3] ไว้แล้วจึงไม่ไปชี้เอกสารอื่นเมื่อมีการเอาฉบับก่อนหน้าออก */
+  FormKit.prototype.nextAttNo = function () {
+    let n = Number(this.data._attNo) || 0;
+    Object.keys(this.fields).forEach(k => {
+      if (this.fields[k].type !== 'attachments' || !Array.isArray(this.data[k])) return;
+      this.data[k].forEach((it, i) => { n = Math.max(n, Number(it && it.no) || i + 1); });
+    });
+    this.data._attNo = n + 1;
+    return n + 1;
+  };
+
+  /* แทรกข้อความอ้างอิงเอกสารแนบตรงเคอร์เซอร์ของช่องข้อความที่ใช้ล่าสุด
+     เขียนค่าลงข้อมูลโดยไม่ rerender — เคอร์เซอร์ยังอยู่ในช่องพิมพ์ต่อได้ทันที */
+  const TEXT_SEL = 'textarea:not([disabled]), input[type="text"]:not([disabled])';
+  FormKit.prototype.insertRef = function (text) {
+    // ช่องที่ยัง focus อยู่ (ปุ่มเลขกันไม่ให้เสีย focus) มาก่อน ไม่มีจึงใช้ช่องล่าสุดที่จำไว้
+    const act = global.document.activeElement;
+    let t = act && this._el && this._el.contains(act) && act.matches(TEXT_SEL) ? act : this._lastFocus;
+    if (t && !t.isConnected && this._el) {
+      const d = t.dataset, q = d.k ? `[data-k="${CSS.escape(d.k)}"]`
+        : d.tk ? `[data-tk="${CSS.escape(d.tk)}"][data-tr="${d.tr}"][data-tc="${CSS.escape(d.tc)}"]` : '';
+      t = q ? this._el.querySelector(q) : null;
+    }
+    if (!t || t.disabled || !t.isConnected) return false;
+    const a = t.selectionStart == null ? t.value.length : t.selectionStart;
+    const b = t.selectionEnd == null ? a : t.selectionEnd;
+    const pre = t.value.slice(0, a), sp = pre && !/\s$/.test(pre) ? ' ' : '';
+    t.value = pre + sp + text + t.value.slice(b);
+    const pos = a + sp.length + text.length;
+    t.focus(); try { t.setSelectionRange(pos, pos); } catch (e) {}
+    if (t.dataset.k) this.set(t.dataset.k, t.value);
+    else if (t.dataset.tk) {
+      const f = this.fields[t.dataset.tk] || {};
+      const arr = tableRows(f, this.data[t.dataset.tk]).map(r => Object.assign({}, r));
+      if (arr[Number(t.dataset.tr)]) { arr[Number(t.dataset.tr)][t.dataset.tc] = t.value; this.set(t.dataset.tk, arr); }
+    }
+    return true;
+  };
+
   FormKit.prototype.attachItems = function () {
     const ctx = this.ctx(), out = [];
     (this.def.sections || []).forEach(s => {
@@ -1949,7 +1998,8 @@
         if (f.type === 'file' && v && v.id) out.push(Object.assign({ kind: 'file', src }, v));
       });
     });
-    return out;
+    out.forEach((it, i) => { if (!it.no) it.no = (it._i == null ? i : it._i) + 1; });
+    return out.sort((x, y) => x.no - y.no);
   };
 
   /* ดูได้ในกรอบหรือไม่ — เฉพาะที่สร้าง URL ดูตัวอย่างเองจาก id ได้ (Drive · Google Docs/Sheets/Slides) และรูปภาพ
@@ -1982,17 +2032,27 @@
       (s.fields || []).forEach(f => { if (f.type === 'attachments' && evalCond(f.showIf, ctx)) edit.push(f); });
     });
     const items = this.attachItems();
-    if (!items.length && !edit.length) { el.hidden = true; sideFab(el, 0, en, true); return; }
+    if (!items.length && !edit.length) { el.hidden = true; return; }
     el.hidden = false;
     if (!el.querySelector('.fk-side')) {
-      el.innerHTML = `<div class="fk-side"><div class="fk-side-h"></div><div class="fk-side-add"></div><div class="fk-side-v"></div></div>`;
+      el.innerHTML = `<button type="button" class="fk-side-handle"></button>
+        <div class="fk-side"><div class="fk-side-h"></div><div class="fk-side-add"></div><div class="fk-side-v"></div></div>`;
       el._fkSig = el._fkAdd = null;
+      /* ย่อ/กาง — จอแคบเริ่มแบบย่อเสมอ (กล่องจะทับฟอร์ม) · จอกว้างจำค่าที่ผู้ใช้เลือกไว้ */
+      const narrow = () => global.innerWidth <= SIDE_NARROW;
+      let saved = null; try { saved = global.localStorage.getItem('fk-side-off'); } catch (e) {}
+      setSideOff(el, narrow() ? true : saved === '1');
+      el.querySelector('.fk-side-handle').addEventListener('click', () => toggleSide(el, false));
+      let wasNarrow = narrow();
+      global.addEventListener('resize', () => { const n = narrow(); if (n && !wasNarrow) setSideOff(el, true); wasNarrow = n; });
     }
     const dir = (items.find(i => i.dir) || {}).dir;
+    el.querySelector('.fk-side-handle').innerHTML = `<span class="ar" aria-hidden="true">«</span>${ICON_FILE}<span class="tx">${en ? 'Attachments' : 'เอกสารแนบ'} (${items.length})</span>`;
+    el.querySelector('.fk-side-handle').setAttribute('aria-label', (en ? 'Show attachments' : 'แสดงเอกสารแนบ') + ' (' + items.length + ')');
     el.querySelector('.fk-side-h').innerHTML = `<b>${en ? 'Attachments' : 'เอกสารแนบ'} (${items.length})</b>${
       dir ? `<a href="https://drive.google.com/drive/folders/${esc(dir)}" target="_blank" rel="noopener">${en ? 'Drive folder' : 'โฟลเดอร์ใน Drive'} ↗</a>` : ''}
-      <button type="button" class="fk-side-close" aria-label="${en ? 'Close' : 'ปิด'}">✕</button>`;
-    el.querySelector('.fk-side-close').addEventListener('click', () => el.classList.remove('open'));
+      <button type="button" class="fk-side-col" title="${en ? 'Collapse to the right' : 'ย่อไปทางขวา'}" aria-label="${en ? 'Collapse attachments' : 'ย่อกล่องเอกสารแนบ'}">»</button>`;
+    el.querySelector('.fk-side-col').addEventListener('click', () => toggleSide(el, true));
 
     const rerender = () => {
       self.renderSide(el);
@@ -2020,16 +2080,21 @@
     }
     FormKit.viewer(el.querySelector('.fk-side-v'), items, {
       lang: this.lang,
+      /* ปุ่มเลข — แทรก [เอกสารแนบ n — ชื่อ] ลงช่องข้อความที่ใช้ล่าสุด (เฉพาะคนที่ยังแก้ช่องข้อความได้) */
+      onRef: this.readonly ? null : it => {
+        const ok = self.insertRef('[' + (en ? 'Attachment ' : 'เอกสารแนบ ') + it.no + ' — ' + (it.name || it.url || '') + ']');
+        if (ok && global.innerWidth <= SIDE_NARROW) setSideOff(el, true);   // จอแคบ — ย่อกลับให้เห็นข้อความที่แทรก
+        return ok;
+      },
       onRemove: it => {
         const cur = Array.isArray(self.data[it._k]) ? self.data[it._k].slice() : [];
         cur.splice(it._i, 1); self.set(it._k, cur); rerender();
       },
     });
-    sideFab(el, items.length, en, false);
     /* ยึดกล่องกับจอ ตรงคอลัมน์ขวาของ grid — คำนวณใหม่ทุกครั้งที่ขนาดจอเปลี่ยน */
     const place = () => {
       const m = el.parentElement;
-      if (!m || !m.classList.contains('withside') || global.innerWidth <= 760) { el.style.left = el.style.width = ''; return; }
+      if (!m || !m.classList.contains('withside') || global.innerWidth <= SIDE_NARROW) { el.style.left = el.style.width = ''; return; }
       const cs = getComputedStyle(m), cols = cs.gridTemplateColumns.split(' '), r = m.getBoundingClientRect();
       const w = parseFloat(cols[cols.length - 1]) || 360;
       el.style.width = w + 'px';
@@ -2039,24 +2104,24 @@
     global.requestAnimationFrame(place);
   };
 
-  /* ปุ่มลอยเปิดกล่องเอกสารแนบบนจอแคบ — มีปุ่มเดียวต่อหน้า */
-  function sideFab(el, n, en, hide) {
-    let b = document.getElementById('fkSideFab');
-    if (!b) {
-      b = document.createElement('button');
-      b.type = 'button'; b.id = 'fkSideFab'; b.className = 'fk-side-fab';
-      b.addEventListener('click', () => el.classList.toggle('open'));
-      document.body.appendChild(b);
-    }
-    b.hidden = hide;
-    b.innerHTML = `${ICON_FILE}<span>${en ? 'Attachments' : 'เอกสารแนบ'} (${n})</span>`;
+  /* ย่อกล่องเป็นแถบแคบติดขอบขวา / กางกลับ — คลาส off ที่กล่อง และ side-off ที่ grid ของหน้า (คอลัมน์ขวาแคบลง) */
+  const SIDE_NARROW = 1100;
+  function setSideOff(el, off) {
+    el.classList.toggle('off', off);
+    if (el.parentElement) el.parentElement.classList.toggle('side-off', off);
+    if (el._fkPlace) global.requestAnimationFrame(el._fkPlace);
+  }
+  function toggleSide(el, off) {
+    setSideOff(el, off);
+    // จอแคบไม่จำ — เปิดครั้งหน้าก็เริ่มแบบย่อเพื่อไม่ทับฟอร์ม
+    if (global.innerWidth > SIDE_NARROW) try { global.localStorage.setItem('fk-side-off', off ? '1' : '0'); } catch (e) {}
   }
 
   /* รายการ + ดูตัวอย่าง + ขยายเต็มจอ — วาดใหม่เฉพาะเมื่อรายการเปลี่ยน */
   FormKit.viewer = function (el, items, opts) {
     opts = opts || {};
     const lang = opts.lang || (global.D0507 && global.D0507.lang) || 'th', en = lang === 'en';
-    const sig = JSON.stringify([lang, items.map(i => [i.id || '', i.url || '', i.name || '', !!i._rm])]);
+    const sig = JSON.stringify([lang, !!opts.onRef, items.map(i => [i.no, i.id || '', i.url || '', i.name || '', !!i._rm])]);
     if (el._fkSig === sig) return;
     el._fkSig = sig;
     if (!items.length) {
@@ -2064,7 +2129,9 @@
       return;
     }
     let cur = Math.min(el._fkCur || 0, items.length - 1);
-    el.innerHTML = `<ol class="fk-side-list">${items.map((it, ix) => `<li><button type="button" data-vi="${ix}" aria-current="${ix === cur}">
+    el.innerHTML = `<ol class="fk-side-list">${items.map((it, ix) => `<li>${opts.onRef
+        ? `<button type="button" class="no" data-vref="${ix}" title="${en ? 'Insert a reference to this document where you are typing' : 'แทรกการอ้างอิงเอกสารนี้ในช่องที่กำลังพิมพ์'}" aria-label="${en ? 'Reference attachment' : 'อ้างอิงเอกสารแนบ'} ${it.no}">${it.no}</button>`
+        : `<span class="no">${it.no}</span>`}<button type="button" data-vi="${ix}" aria-current="${ix === cur}">
         <span class="ic">${it.kind === 'url' ? ICON_LINK : ICON_FILE}</span>
         <span class="nm">${esc(it.name || it.url || '')}<small>${esc(it.src || '')}${it.size ? ' · ' + fileSize(it.size) : ''}</small></span></button>${
         it._rm && opts.onRemove ? `<button type="button" class="rm" data-vr="${ix}" title="${en ? 'Remove' : 'เอาออก'}" aria-label="${en ? 'Remove' : 'เอาออก'} ${esc(it.name || '')}">✕</button>` : ''}</li>`).join('')}</ol>
@@ -2091,6 +2158,15 @@
       el.querySelector('.fk-side-pv').innerHTML = pvHtml(it);
     };
     el.querySelectorAll('[data-vi]').forEach(b => b.addEventListener('click', () => show(Number(b.dataset.vi))));
+    el.querySelectorAll('[data-vref]').forEach(b => {
+      b.addEventListener('mousedown', e => e.preventDefault());     // ไม่ให้ช่องที่กำลังพิมพ์เสียเคอร์เซอร์
+      b.addEventListener('click', () => {
+        const ok = opts.onRef(items[Number(b.dataset.vref)]);
+        const t = el.querySelector('.fk-side-bar .t');
+        if (!ok && t) { t.textContent = en ? 'Click in a text box first, then press the number' : 'คลิกในช่องข้อความก่อน แล้วกดเลขเอกสาร'; t.classList.add('warn'); }
+        else if (t) { t.classList.remove('warn'); t.textContent = items[cur].name || items[cur].url || ''; }
+      });
+    });
     el.querySelectorAll('[data-vr]').forEach(b => b.addEventListener('click', () => {
       const it = items[Number(b.dataset.vr)];
       if (global.confirm((en ? 'Remove ' : 'เอา ') + (it.name || it.url || '') + (en ? ' from this form?' : ' ออกจากใบนี้?'))) opts.onRemove(it);
