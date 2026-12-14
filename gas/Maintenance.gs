@@ -186,11 +186,19 @@ function setupAurReport() {
     กันไม่ให้ id ที่ส่งมาผิดไปลบไฟล์อื่นในไดรฟ์ */
 function dropAttachment(abbr, fileId) {
   var f = DriveApp.getFileById(String(fileId));
-  var ok = false, ps = f.getParents();
-  while (ps.hasNext()) { if (ps.next().getName() === 'Attachments') ok = true; }
-  if (!ok) throw new Error('ไฟล์นี้ไม่ได้อยู่ในโฟลเดอร์ไฟล์แนบ — ไม่ลบให้');
+  /* ลบได้เฉพาะไฟล์ในโฟลเดอร์ Attachments รวม หรือโฟลเดอร์ของใบ (recordDir_) ที่ยังเป็นร่าง/เป็นใบทดสอบ
+     โฟลเดอร์ของใบจริงที่ส่งแล้วไม่ลบให้ — เป็นหลักฐานของใบนั้น */
+  var ok = false, rec = null, ps = f.getParents();
+  while (ps.hasNext()) {
+    var p = ps.next(), n = p.getName();
+    if (n === 'Attachments') ok = true;
+    else if (/^_draft-|TEST/i.test(n)) { ok = true; rec = p; }
+  }
+  if (!ok) throw new Error('ไฟล์นี้ไม่ได้อยู่ในโฟลเดอร์ไฟล์แนบของร่างหรือใบทดสอบ — ไม่ลบให้');
   var name = f.getName();
   f.setTrashed(true);
+  // โฟลเดอร์ของใบที่ว่างแล้ว ทิ้งด้วย ไม่ให้ค้างเป็นโฟลเดอร์เปล่า
+  if (rec && !rec.getFiles().hasNext() && !rec.getFolders().hasNext()) { rec.setTrashed(true); name += ' + ' + rec.getName(); }
   return name;
 }
 
