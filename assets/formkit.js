@@ -539,7 +539,9 @@
       for (const f of s.fields || []) {
         if (!evalCond(f.showIf, ctx)) continue;
         const need = f.req || (f.reqIf && evalCond(f.reqIf, ctx));
-        const v = this.data[f.k];
+        /* ตารางความเสี่ยง (riskmatrix) เก็บค่าในช่องแกนสองช่อง (of) ไม่ใช่ที่ f.k — ต้องดูทั้งสองช่อง
+           ไม่งั้นกดเลือกแล้วยังขึ้นว่ายังไม่กรอกตลอด (HIF ผู้จัดการนิรภัยอนุมัติไม่ได้) */
+        const v = f.type === 'riskmatrix' ? ((f.of || []).every(x => this.data[x] !== undefined && this.data[x] !== '' && this.data[x] !== null) ? 1 : '') : this.data[f.k];
         const empty = v === undefined || v === '' || v === null ||
                       (Array.isArray(v) && !v.length) ||
                       (f.type === 'checklist' && Object.keys(v || {}).length <
@@ -569,6 +571,7 @@
      ฟอร์มยาว ๆ อย่าง FRAE มี 40 ช่อง ถ้าเรียงหน้าเดียวต้องเลื่อนจนหลง
      แบ่งเป็นแท็บแล้วให้คะแนนรวมค้างอยู่บนหัวตลอด จะได้เห็นผลของทุกการติ๊ก */
   FormKit.prototype.filled = function (f) {
+    if (f.type === 'riskmatrix') return (f.of || []).every(x => this.data[x] !== undefined && this.data[x] !== '' && this.data[x] !== null);
     const v = this.data[f.k];
     if (v === undefined || v === null || v === '') return false;
     if (Array.isArray(v)) return v.length > 0;
