@@ -89,6 +89,52 @@
  ],
  "sections": [
   {
+   "k": "AMD",
+   "party": "sub",
+   "tab": "T1",
+   "showIf": "amend == 1",
+   "title": {
+    "th": "การแก้ไขฉบับที่ออกไปแล้ว",
+    "en": "Amendment of an issued MoC"
+   },
+   "fields": [
+    {
+     "k": "amendOfTxt",
+     "type": "text",
+     "amendSys": true,
+     "lockIf": "amend == 1",
+     "label": {
+      "th": "แก้ไขจากฉบับ",
+      "en": "Amends"
+     }
+    },
+    {
+     "k": "amendReason",
+     "type": "textarea",
+     "req": true,
+     "amendFree": true,
+     "label": {
+      "th": "เหตุผลที่ต้องแก้ไข",
+      "en": "Reason for the amendment"
+     },
+     "hint": {
+      "th": "สรุปสั้น ๆ ว่าทำไมต้องแก้ — ACM อ่านข้อนี้ก่อนอนุมัติ",
+      "en": "Briefly why the issued MoC must change — the ACM reads this first"
+     }
+    },
+    {
+     "k": "amendText",
+     "type": "textarea",
+     "amendSys": true,
+     "lockIf": "amend == 1",
+     "label": {
+      "th": "รายการที่แก้ไข",
+      "en": "Amended items"
+     }
+    }
+   ]
+  },
+  {
    "k": "1",
    "tab": "T1",
    "party": "sub",
@@ -119,7 +165,8 @@
      "label": {
       "th": "วันที่เสนอ",
       "en": "Date of submission"
-     }
+     },
+     "amendFree": true
     },
     {
      "k": "subBy",
@@ -129,7 +176,8 @@
       "th": "ผู้เสนอ (ชื่อ / ตำแหน่ง)",
       "en": "Submitted by (name / position)"
      },
-     "self": true
+     "self": true,
+     "amendFree": true
     },
     {
      "k": "category",
@@ -1113,7 +1161,8 @@
      "label": {
       "th": "ลายเซ็นผู้เสนอ",
       "en": "Submitter signature"
-     }
+     },
+     "amendFree": true
     }
    ]
   },
@@ -1450,7 +1499,8 @@
    "assignedBy": "later",
    "pool": "CMM",
    "canDelegate": true,
-   "slaDays": 5
+   "slaDays": 5,
+   "onlyIf": "amend != 1"
   },
   {
    "step": 3,
@@ -1459,7 +1509,8 @@
    "assignedBy": "later",
    "pool": "SM",
    "canDelegate": true,
-   "slaDays": 5
+   "slaDays": 5,
+   "onlyIf": "amend != 1"
   },
   {
    "step": 4,
@@ -1477,7 +1528,8 @@
    "assignedBy": "later",
    "pool": "SM",
    "canDelegate": true,
-   "closure": true
+   "closure": true,
+   "onlyIf": "amend != 1"
   },
   {
    "step": 6,
@@ -1486,12 +1538,22 @@
    "assignedBy": "later",
    "pool": "CMM",
    "canDelegate": true,
-   "closure": true
+   "closure": true,
+   "onlyIf": "amend != 1"
   }
  ],
  "export": {
   "docx": "D-0507-MOC-001.docx",
   "lockUntilComplete": true
  },
- "_why_route": "กระดาษ MOC: Prepared → Reviewed (Content/Compliance) → Reviewed (Safety) → Approved (ACM) · OMM ส่วนที่ 4 (p.4-57) · 5.2.4 · Rev 01 (05 DEC 2026): ขั้น 5–6 ปิดงานหลัง ACM อนุมัติ — SM ยืนยันความเสี่ยงหลังมาตรการและเติมหลักฐานการปิดงาน แล้ว CMM ตรวจรับ (OMM 4.10.2 ตาม DRF-20261204-6T6Y · CAAT Audit 19698 Finding 2) ไม่มี slaDays เพราะรอการดำเนินการจริง ใบออก PDF ฉบับสมบูรณ์เมื่อ CMM ตรวจรับแล้ว"
+ "_why_route": "กระดาษ MOC: Prepared → Reviewed (Content/Compliance) → Reviewed (Safety) → Approved (ACM) · OMM ส่วนที่ 4 (p.4-57) · 5.2.4 · Rev 01 (05 DEC 2026): ขั้น 5–6 ปิดงานหลัง ACM อนุมัติ — SM ยืนยันความเสี่ยงหลังมาตรการและเติมหลักฐานการปิดงาน แล้ว CMM ตรวจรับ (OMM 4.10.2 ตาม DRF-20261204-6T6Y · CAAT Audit 19698 Finding 2) ไม่มี slaDays เพราะรอการดำเนินการจริง ใบออก PDF ฉบับสมบูรณ์เมื่อ CMM ตรวจรับแล้ว",
+ "amend": {
+  "note": {
+   "th": "ฉบับแก้ไขของใบที่อนุมัติแล้ว — ผู้แก้ไขลงนามเสนอ แล้วส่งถึง ACM คนเดียว",
+   "en": "Amendment of an approved MoC — the amender signs and it goes to the ACM only"
+  }
+ },
+ "flags": [
+  "amend"
+ ]
 }

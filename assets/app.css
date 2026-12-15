@@ -1092,3 +1092,57 @@ a.gf:hover{border-color:var(--navy-900);color:var(--navy-900)}
 }
 /* ไอคอนเส้นในปุ่ม (แทนอีโมจิ) — 16px ตามสีตัวอักษรของปุ่ม */
 svg.ic{width:16px;height:16px;flex:none;vertical-align:-3px;margin-right:8px}
+
+/* ── ฉบับแก้ไขของใบที่ออกไปแล้ว (assets/amend.js) ───────────────────── */
+.fk-amd-note{border:1px solid #efd067;background:#fffbea;border-radius:8px;padding:12px 16px;margin:0 0 14px;font-size:13.5px;line-height:1.6}
+.fk-amd-note ol{margin:6px 0 8px;padding-left:20px}
+.fk-amd-note .cnt{display:inline-block;font-size:12.5px;padding:2px 8px;border-radius:4px;background:#f1f3f5;color:var(--g-600)}
+.fk-amd-note .cnt.on{background:#f5c518;color:#3d2e00}
+.fk-amd-src{border:1px dashed var(--g-300,#cfd6dd);background:#fafbfc;border-radius:6px;padding:8px 10px;font-size:14px;line-height:1.65;
+  white-space:pre-wrap;word-break:break-word;cursor:text;user-select:text;-webkit-user-select:text;min-height:20px}
+.fk-amd-src:hover{border-color:#e0b100}
+.fk-amd-src.ml{min-height:48px}
+.fk-amd-src mark{background:#ffe58f;color:inherit;text-decoration:line-through;text-decoration-color:#c0392b;border-radius:2px;cursor:pointer;padding:0 1px}
+.fk-amd-src mark::before,.fk-amd-val[data-an]::before{content:attr(data-an);display:inline-block;min-width:15px;height:15px;line-height:15px;
+  margin-right:3px;border-radius:3px;background:#c27c00;color:#fff;font-size:10px;font-weight:600;text-align:center;text-decoration:none;vertical-align:1px}
+.fk-amd-empty{color:var(--g-400,#9aa5b1)}
+.fk-amd-valrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fk-amd-val{padding:6px 10px;border:1px dashed var(--g-300,#cfd6dd);border-radius:6px;background:#fafbfc;font-size:14px}
+.fk-amd-val.hit{background:#fff3c4;border-color:#e0b100;text-decoration:line-through;text-decoration-color:#c0392b}
+.fk-amd-pen{border:1px solid #e0b100;background:#fff8dc;color:#6b4e00;border-radius:6px;padding:4px 8px;font-size:12.5px;cursor:pointer}
+.fk-amd-pen:hover{background:#ffeaa0}
+.fk-amd-tbl td{vertical-align:top}
+.fk-amd-tbl td .fk-amd-src,.fk-amd-tbl td .fk-amd-val{font-size:13px;padding:4px 6px;min-height:18px}
+.fk-amd-tbl td .fk-amd-pen{margin-top:4px;padding:2px 6px}
+.fk-amd-tbl tr.gone td{background:#fdecea}
+.fk-amd-tbl tr.gone .fk-amd-src,.fk-amd-tbl tr.gone .fk-amd-val{text-decoration:line-through;color:#a33}
+.fk-amd-add{margin-top:8px}
+.fk-amd-card{border:1px solid #efd067;border-left:4px solid #e0b100;background:#fffdf3;border-radius:8px;padding:10px 12px;margin:8px 0 0}
+.fk-amd-card .h{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.fk-amd-card .h .no{flex:none;min-width:22px;height:22px;line-height:22px;border-radius:4px;background:#c27c00;color:#fff;font-size:12px;font-weight:600;text-align:center}
+.fk-amd-card .h .w{flex:1;font-size:12.5px;color:var(--g-600)}
+.fk-amd-card .old{font-size:13px;margin-bottom:6px;white-space:pre-wrap}
+.fk-amd-card .old span{display:inline-block;font-size:11px;color:var(--g-500);margin-right:6px}
+.fk-amd-card .old del{color:#a33;text-decoration-color:#c0392b}
+.fk-amd-card label{display:block;font-size:12px;font-weight:600;margin:6px 0 3px}
+.fk-amd-card textarea,.fk-amd-card input,.fk-amd-card select{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:6px 8px;border:1px solid #d9c27a;border-radius:6px;background:#fff}
+.fk-amd-prev{margin-top:8px;font-size:13px;white-space:pre-wrap;border-left:3px solid #3f9e5a;padding:4px 10px;background:#f4fbf6}
+.fk-amd-prev b{display:block;font-size:11.5px;color:#2e7d4a;margin-bottom:2px}
+.fk-amd-fab{position:absolute;z-index:60;border:0;border-radius:8px;background:#1d2b3a;color:#fff;font:inherit;font-size:13px;
+  padding:7px 12px;box-shadow:0 4px 12px rgba(0,0,0,.25);cursor:pointer}
+.fk-amd-fab.warn{background:#c0392b}
+.fk-amd-sum{border:1px solid #efd067;background:#fffbea;border-radius:8px;padding:12px 16px;margin:0 0 14px}
+.fk-amd-sum h3{margin:0 0 6px;font-size:15px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.fk-amd-sum h3 span{font-size:12px;font-weight:400;color:var(--g-600)}
+.fk-amd-sum .why{margin:0 0 8px;font-size:13.5px}
+.fk-amd-sum .why b{margin-right:6px}
+.fk-amd-sum ol{list-style:none;margin:0;padding:0}
+.fk-amd-sum li{display:flex;gap:8px;padding:6px 0;border-top:1px solid #f2e3a6}
+.fk-amd-sum li .no{flex:none;min-width:22px;height:22px;line-height:22px;border-radius:4px;background:#c27c00;color:#fff;font-size:12px;text-align:center}
+.fk-amd-sum li .w{font-size:12px;color:var(--g-600)}
+.fk-amd-sum li .d{font-size:13.5px;white-space:pre-wrap}
+.fk-amd-sum del{color:#a33}
+.fk-amd-sum ins{color:#1e6b3a;text-decoration:none;background:#e3f4e7;padding:0 2px}
+.fk-amd-sum .ar{color:var(--g-500)}
+.fk-amd-link{border:1px solid #cfd6dd;background:#f7f9fb;border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:13.5px}
+@media print{ .fk-amd-fab,.fk-amd-pen,.fk-amd-add,.fk-amd-note{display:none} }

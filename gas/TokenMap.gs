@@ -2535,6 +2535,24 @@ var TOKEN_MAP = {
     ],
     "manual": [
       {
+        "tok": "{{amendOfTxt}}",
+        "label": "Amends",
+        "labelTh": "แก้ไขจากฉบับ",
+        "sign": false
+      },
+      {
+        "tok": "{{amendReason}}",
+        "label": "Reason for the amendment",
+        "labelTh": "เหตุผลที่ต้องแก้ไข",
+        "sign": false
+      },
+      {
+        "tok": "{{amendText}}",
+        "label": "Amended items",
+        "labelTh": "รายการที่แก้ไข",
+        "sign": false
+      },
+      {
         "tok": "{{attachments}}",
         "label": "Supporting documents",
         "labelTh": "เอกสารประกอบการเปลี่ยนแปลง",

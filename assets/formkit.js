@@ -178,6 +178,8 @@
     this.onChange = opts.onChange || function () {};
     this.fields = {};
     (def.sections || []).forEach(s => (s.fields || []).forEach(f => { this.fields[f.k] = f; f.__sec = s; }));
+    /* ฉบับแก้ไขของใบที่ออกไปแล้ว (assets/amend.js) — { orig: ข้อมูลของใบเดิม } */
+    this.amend = opts.amend || null;
 
     /* ใบเก่าที่ช่องนี้ยังเป็นไฟล์เดี่ยว (type file เดิม — EFC.attach) อ่านเป็นรายการเอกสารแนบหนึ่งรายการ
        ช่องเดิมที่ถอดออกจากนิยามแล้ว (VSR.photo1/2 · ติดธง legacy) ยังขึ้นในกล่องด้านขวาถ้ามีไฟล์ แต่ไม่วาดเป็นช่องในฟอร์ม */
@@ -632,6 +634,7 @@
         if (!evalCond(f.showIf, ctx)) return;
         if (s.party === this.party) {
           if (['static', 'grid', 'scan', 'pull'].includes(f.type)) return;
+          if (this.amend && (this.amendable(f) || f.amendSys)) return;   // ฉบับแก้ไข — ค่าเดิมมีอยู่แล้ว
           if (f.lockIf && evalCond(f.lockIf, ctx)) return;
           if (!(f.req || (f.reqIf && evalCond(f.reqIf, ctx)))) return;
           out.push({ k: f.k, done: !miss[f.k] });
@@ -1258,7 +1261,8 @@
   /* ช่องที่ตั้ง half:true จะจับคู่กันเป็นสองคอลัมน์
      ใช้กับคู่ที่อ่านคู่กันถึงจะเข้าใจ เช่น เวลาออก–เวลาถึง */
   FormKit.prototype.fieldsHtml = function (s, ctx) {
-    const live = (s.fields || []).filter(f => evalCond(f.showIf, ctx) && !(this.side && f.type === 'attachments') && !f.legacyFile);
+    const live = (s.fields || []).filter(f => evalCond(f.showIf, ctx) && !(this.side && f.type === 'attachments') && !f.legacyFile
+      && !(this.amend && f.amendSys));
     let out = '', pair = [];
     const flush = () => {
       if (!pair.length) return;
@@ -1266,7 +1270,7 @@
       pair = [];
     };
     for (const f of live) {
-      const html = this.row(f) || this.field(f);
+      const html = this.amend && this.amendable(f) ? this.amendHtml(f) : (this.row(f) || this.field(f));
       if (f.half) { pair.push(html); if (pair.length === 2) flush(); }
       else { flush(); out += html; }
     }
@@ -1506,6 +1510,7 @@
     const self = this;
     const rerender = () => self.render(el);
     self._el = el;
+    if (self.amend && self.bindAmend) self.bindAmend(el, rerender);
     /* ช่องข้อความล่าสุดที่ผู้ใช้คลิก — ปุ่มเลขในกล่องเอกสารแนบแทรกข้อความอ้างอิงลงช่องนี้ */
     if (!el._fkFocus) {
       el._fkFocus = true;

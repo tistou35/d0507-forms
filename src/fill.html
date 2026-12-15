@@ -63,12 +63,17 @@ table.aftbl tr:last-child th,table.aftbl tr:last-child td{border-bottom:0}
 <script src="@@BASE@@assets/app.js"></script>
 <script>D0507.GAS_URL='@@GASURL@@';</script>
 <script src="@@BASE@@assets/formkit.js"></script>
+<script src="@@BASE@@assets/amend.js"></script>
 <!-- อ่านเอกสารจากรูปเพื่อกรอกให้ — ตัวอ่าน OCR โหลดต่อเมื่อกดปุ่ม -->
 <script src="@@BASE@@assets/idscan.js"></script>
 <script>
 "use strict";
 const REG=@@REG@@, DEFS=@@DEFS@@, A=D0507;
 const code=new URLSearchParams(location.search).get('c')||'';
+/* ฉบับแก้ไขของใบที่ออกไปแล้ว (?amend=<id ของใบเดิม>) — ร่างเก็บแยกจากร่างใบใหม่ของฟอร์มเดียวกัน */
+const AMEND_ID=(new URLSearchParams(location.search).get('amend')||'').replace(/[^A-Za-z0-9]/g,'');
+const DCODE=AMEND_ID ? code+'@amend-'+AMEND_ID : code;
+let AMEND=null, AMEND_ERR='';
 /* หน้านี้ฝังเฉพาะฟอร์มสาธารณะ (7 ใบ) ทะเบียนเต็มอยู่ Firestore อ่านได้เฉพาะเจ้าหน้าที่
    ฟอร์มของเจ้าหน้าที่อีก 12 ใบจึงต้องรอ hydrate ก่อน ไม่งั้นขึ้น "ไม่พบฟอร์มนี้"
    ทั้งที่นิยามฟอร์มมีครบและ publish แล้ว */
@@ -120,7 +125,7 @@ function needsApproval(){ return !!nextStep(); }
    assignedBy 'later'     = ส่งไปก่อน ระบบจับคู่ทีหลัง (SDF — เข้ากองรอผู้มีสิทธิ์รับ) */
 /* กติกาอนุมัติมาจาก config/approvals (admin ตั้ง) ตกกลับไปใช้ค่าในนิยามฟอร์มถ้ายังไม่ได้ตั้ง */
 function approval(){ return A.approvalOf(F.abbr, DEF, F, FK ? FK.ctx() : null); }
-function pickAtSend(){ return !!nextStep() && approval().mode==='pick'; }
+function pickAtSend(){ return !AMEND && !!nextStep() && approval().mode==='pick'; }
 
 /* รายชื่อครูที่รับฟอร์มประเภทนี้ — อ่านได้ทั้งโลก มีแค่ชื่อกับตำแหน่ง ไม่มีอีเมล */
 async function loadDir(){
@@ -354,6 +359,7 @@ function boot(){
       <div class="acts" style="margin-top:16px"><a class="big sec" href="${A.formUrl(F)}">← ${A.esc(A.t('backToForm'))}</a></div>`;
     return;
   }
+  if(AMEND_ID && !amendGate()) return;
   // เก็บคำตอบเดิมไว้เมื่อ boot ซ้ำ (เช่นตอนสลับภาษา หรือ auth เปลี่ยนสถานะ)
   /* boot แรกใช้ค่าที่ส่งมาทาง ?p= ถ้ามี แล้วทับด้วยร่างที่ค้างในเครื่อง
      นักบินกรอกบนเครื่องแล้วปิดแท็บ ลงมากรอกต่อได้ ค่าที่พิมพ์ไว้ต้องยังอยู่
@@ -364,22 +370,25 @@ function boot(){
      ทับได้เลย เพราะเป็นช่องของผู้แจกจ่าย ผู้รับแก้ไม่ได้อยู่แล้ว */
   if (FK) Object.assign(keep, distSeed(), sesSeed());
   if (!FK) {
-    const d = A.draftLoad(code);
+    const d = A.draftLoad(DCODE);
     if (d) { keep = Object.assign({}, keep, d.data, sesSeed()); DRAFT_AT = d.at; }
   }
+  if(AMEND && !keep.amend) keep=amendSeed(keep);
   selfFill(keep);
-  FK=new FormKit(DEF,{party:partyOf(),side:true,lang:A.lang,data:keep,
-    onChange:()=>{ A.draftSave(code, FK.data); renderFoot(); paintSide(); },
+  FK=new FormKit(DEF,{party:partyOf(),side:true,lang:A.lang,data:keep,amend:AMEND?{orig:AMEND.data||{}}:null,
+    onChange:()=>{ A.draftSave(DCODE, FK.data); renderFoot(); paintSide(); if(AMEND) amendNote(); },
     /* เอกสารแนบชนิด attachments — จอง id ของใบไว้ตั้งแต่ไฟล์แรก (เก็บในร่าง) ไฟล์จึงลงโฟลเดอร์ของใบนี้
        ตั้งแต่ก่อนส่ง ตอนส่งใช้ id เดิม แล้วตัวส่งออกเปลี่ยนชื่อโฟลเดอร์เป็นเลขที่ของใบ */
     /* ไม่ได้เข้าสู่ระบบ (VSR รายงานไม่ระบุตัว · ผู้กรอกแบบ guest) — ตัวส่งออกไม่ยอมเปิดโฟลเดอร์ของใบให้ผู้ไม่ระบุตัว
        ไฟล์จึงไปที่โฟลเดอร์ Attachments รวมของฟอร์มแบบเดิม */
-    attachSub:()=>{ if(!A.signedIn()) return null; if(!FK.data._sid){ FK.data._sid=A.db.collection('submissions').doc().id; A.draftSave(code, FK.data); }
+    attachSub:()=>{ if(!A.signedIn()) return null; if(!FK.data._sid){ FK.data._sid=A.db.collection('submissions').doc().id; A.draftSave(DCODE, FK.data); }
       return FK.data._sid; },
     upload:async f=>{const r=await A.gas('attach',Object.assign({code:DEF.code},f));
       return r.ok?r.result:{error:r.error};},
     pull:(f,month,fk,opts)=>PULL[f.action] ? PULL[f.action](f,month,fk,opts) : null});
+  if(AMEND) FK.amendApply();
   FK.render(document.getElementById('form'));
+  amendNote();
   paintSide();
   proxyBar();
   if(F.abbr==='ARF' && !SES_ID) document.getElementById('form').insertAdjacentHTML('afterbegin',
@@ -546,6 +555,58 @@ function prefill(){
   const out={};
   Object.keys(o).forEach(k=>{ if(!signKeys.has(k)) out[k]=o[k]; });
   return out;
+}
+
+/* ── ฉบับแก้ไข ───────────────────────────────────────────────
+   ใบเดิมต้องอนุมัติแล้ว (complete หรือรอปิดงาน) ผู้แก้ไขต้องเป็นเจ้าหน้าที่ (อ่านใบของคนอื่นได้)
+   ฉบับใหม่: ข้อความเดิมทั้งหมด + รายการแก้ไข · ผู้แก้ไขลงนามเสนอ → ACM คนเดียว (route onlyIf amend != 1) */
+const amendUrl=id=>location.origin+location.pathname.replace(/fill\/?(index\.html)?$/,'')+'view/?id='+encodeURIComponent(id);
+function amendGate(){
+  const form=document.getElementById('form'), foot=document.getElementById('foot');
+  const stop=msg=>{ foot.innerHTML=''; form.innerHTML=`<div class="fk-gate warn" style="margin-top:18px"><span>${A.esc(msg)}</span></div>`; return false; };
+  if(!DEF.amend) return stop(A.L({th:'ใบนี้ยังไม่รองรับการออกฉบับแก้ไข',en:'This form does not support amendments yet'}));
+  if(!A.isStaff()) return stop(A.L({th:'การออกฉบับแก้ไขทำได้เฉพาะเจ้าหน้าที่ที่เข้าสู่ระบบ',en:'Only signed-in staff can amend an issued record'}));
+  if(AMEND_ERR) return stop(AMEND_ERR);
+  if(!AMEND){
+    form.innerHTML=`<div class="note" style="margin-top:18px">${A.esc(A.L({th:'กำลังโหลดฉบับเดิม…',en:'Loading the original record…'}))}</div>`;
+    A.db.collection('submissions').doc(AMEND_ID).get().then(d=>{
+      const x=d.exists?d.data():null;
+      if(!x) AMEND_ERR=A.L({th:'ไม่พบใบเดิม',en:'Original record not found'});
+      else if(x.formCode!==F.abbr) AMEND_ERR=A.L({th:'ใบเดิมไม่ใช่ฟอร์มนี้',en:'The original is a different form'});
+      else if(!(x.status==='complete' || x.closurePending)) AMEND_ERR=A.L({th:'แก้ไขได้เฉพาะใบที่อนุมัติแล้ว — ใบนี้ยังอยู่ระหว่างอนุมัติหรือไม่ได้รับอนุมัติ',en:'Only approved records can be amended'});
+      else AMEND=Object.assign({id:d.id},x);
+    }).catch(e=>{ AMEND_ERR=A.L({th:'เปิดใบเดิมไม่ได้: ',en:'Cannot open the original: '})+e.message; }).then(boot);
+    return false;
+  }
+  return true;
+}
+/* ข้อมูลตั้งต้นของฉบับแก้ไข — เฉพาะช่องของผู้เสนอ (ช่องของผู้ทบทวน/ผู้อนุมัติ/ปิดงานไม่ติดมา)
+   ช่องลายเซ็นว่าง ผู้แก้ไขลงนามใหม่ · เอกสารแนบเดิมติดมาพร้อมเลขเดิม */
+function amendSeed(keep){
+  const o=AMEND.data||{}, first=partyOf(), out=Object.assign({},keep);
+  (DEF.sections||[]).forEach(s=>{ if(s.party!==first) return; (s.fields||[]).forEach(f=>{
+    if(f.type==='sign' || f.amendFree || f.amendSys) return;
+    if(o[f.k]!==undefined) out[f.k]=JSON.parse(JSON.stringify(o[f.k]));
+  }); });
+  if(o._attNo) out._attNo=o._attNo;
+  const url=amendUrl(AMEND.id);
+  Object.assign(out,{ amend:1, amendOf:AMEND.tracking||'', amendOfId:AMEND.id, amendOfUrl:url,
+    amendOfTxt:(AMEND.tracking||'')+' — '+url, amendments:[] });
+  return out;
+}
+function amendNote(){
+  const box=document.getElementById('revnote');
+  if(!AMEND){ return; }
+  const en=A.lang==='en', n=(FK.data.amendments||[]).length;
+  box.innerHTML=`<div class="fk-amd-note">
+    <b>${en?'Amendment of':'ฉบับแก้ไขของ'} <a href="${A.esc(FK.data.amendOfUrl||'#')}" target="_blank" rel="noopener">${A.esc(FK.data.amendOf||'')}</a></b>
+    <ol>
+      <li>${en?'Select the text you want to change in any field — a ✎ button appears under the selection. Press it.':'ลากเลือกข้อความเดิมที่ต้องการแก้ในช่องใดก็ได้ — จะมีปุ่ม ✎ ขึ้นใต้ข้อความที่เลือก กดปุ่มนั้น'}</li>
+      <li>${en?'Type the new wording in the box that opens below the field. Empty = delete the marked text.':'พิมพ์ข้อความใหม่ในกล่องที่ขึ้นใต้ช่องนั้น (เว้นว่าง = ลบข้อความที่ทำเครื่องหมาย)'}</li>
+      <li>${en?'Values, dates and table rows: press ✎ next to the value, or “Delete row” / “+ Add a row”.':'ตัวเลือก วันที่ และแถวในตาราง: กด ✎ ข้างค่านั้น หรือ "ลบแถว" / "+ เพิ่มแถวใหม่"'}</li>
+      <li>${en?'Give the reason, sign as the proposer, and submit — it goes to the Accountable Manager only.':'ใส่เหตุผล ลงนามในฐานะผู้เสนอ แล้วส่ง — ส่งถึง ACM คนเดียว'}</li>
+    </ol>
+    <span class="cnt${n?' on':''}">${en?'Amendments marked':'ทำเครื่องหมายแก้ไขแล้ว'}: <b>${n}</b></span></div>`;
 }
 
 function partyOf(){
@@ -782,6 +843,9 @@ function renderFoot(){
   const b=document.getElementById('send');
   if(b && !b.disabled) b.addEventListener('click', e=>{ e.preventDefault();
     if(FK.missingByTab().length){ FK.showMissing(); renderFoot(); return; }
+    if(AMEND && !(FK.data.amendments||[]).length){
+      alert(A.L({th:'ยังไม่ได้ทำเครื่องหมายแก้ไขเลย — ลากเลือกข้อความเดิมที่ต้องการแก้ แล้วกด ✎',en:'No amendments yet — select the original text to change and press ✎'}));
+      return; }
     review(); });
 }
 
@@ -953,15 +1017,18 @@ async function send(){
 
     // ลำดับคีย์และ status ต้องผ่าน newSubmissionOk() ใน firestore.rules
     // ผู้ไม่ล็อกอินสร้างได้เฉพาะ status 'pending' ที่มี assigneeUid จริงเท่านั้น
+    if(AMEND) FK.data.amendText=FK.amendTextOf();
+    /* ฉบับแก้ไขไปที่ ACM ตามนิยามฟอร์มเสมอ — ไม่ใช้กองรอที่ผู้ดูแลตั้งไว้ใน config/approvals ของใบปกติ */
+    const POOL=AMEND ? ((st&&st.pool)||'') : (approval().position||(st&&st.pool)||F.assignTo||'');
     const sub={
       formCode:F.abbr, tracking:trk,
       doc:F.doc||'', issue:F.iss||'', rev:F.rev||'', defRev:DEF.defRev||0,
-      title:F.th||F.t||F.abbr,
+      title:(F.th||F.t||F.abbr)+(AMEND?' — ฉบับแก้ไขของ '+(AMEND.tracking||''):''),
       status: done?'complete':'pending',
       step: done?steps.length:((st&&st.step)||2),
       assigneeUid: PICK||'',
       // ใบที่ยังไม่มีผู้รับต้องบอกว่าใครมีสิทธิ์รับไปอนุมัติ ไม่งั้นตกหล่นไม่มีใครรับผิดชอบ
-      assignTo: (!PICK && st ? (approval().position || st.pool || F.assignTo || '') : ''),
+      assignTo: (!PICK && st ? POOL : ''),
       submitterUid:u.uid, submitterName:FK.data.picFirst?`${FK.data.picFirst} ${FK.data.picLast||''}`.trim():(A.myName()||selfName()||u.displayName||''),
       submitterEmail:u.email||'',
       submittedAt:firebase.firestore.FieldValue.serverTimestamp(),
@@ -994,7 +1061,7 @@ async function send(){
     }
     await ref.set(sub);
     // id ที่จองไว้ใช้แล้ว — ร่างที่ยังค้าง (ส่งตอนออฟไลน์) ต้องไม่พาไปเขียนทับใบนี้ถ้ากดส่งซ้ำ
-    if(SID){ delete FK.data._sid; try{ A.draftSave(code, FK.data); }catch(e){} }
+    if(SID){ delete FK.data._sid; try{ A.draftSave(DCODE, FK.data); }catch(e){} }
     /* ฉบับร่างรู้แล้วว่ามีคำขอ — ปุ่มแก้ต้นฉบับจะขึ้นว่ารออนุมัติ ไม่ใช่ให้กรอกคำขอซ้ำ */
     if(sub.revId){
       try{
@@ -1017,7 +1084,7 @@ async function send(){
         assigneeUid:PICK||'', assigneeName:who.name||'',
         // ยังไม่มีผู้รับ = อยู่ในกองรอ ให้ผู้มีสิทธิ์ตามบทบาทมากดรับ
         state: PICK?'open':'pool',
-        pool: PICK?'':(approval().position||(st&&st.pool)||F.assignTo||''),
+        pool: PICK?'':POOL,
         step:(st&&st.step)||2,
         fromUid:u.uid, fromName:sub.submitterName,
         createdAt:firebase.firestore.FieldValue.serverTimestamp(),
@@ -1038,7 +1105,7 @@ async function send(){
       // ไม่รอเกินสองวินาที — ถ้ายังไม่ยืนยันถือว่าเข้าคิว หน้าเว็บต้องไม่ค้าง
       setTimeout(() => { if(!done_){ done_=true; try{un();}catch(e){} res(true); } }, 2000);
     });
-    if (!queued) A.draftClear(code);
+    if (!queued) A.draftClear(DCODE);
     /* โฟลเดอร์ไฟล์แนบที่จองไว้ก่อนส่ง (_draft-<id>) → เปลี่ยนชื่อเป็นเลขที่ของใบ
        ไม่สำเร็จก็ไม่เป็นไร ไฟล์ยังอยู่ครบ และตัวส่งออกเปลี่ยนให้เองครั้งถัดไปที่มีคนแนบไฟล์ในใบนี้ */
     if(SID && !queued) A.gas('attachDir',{code:F.abbr,subId:ref.id}).then(r=>{ if(!r.ok) console.warn('[fill] attachDir',r.error); });

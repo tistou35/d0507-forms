@@ -45,6 +45,7 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--g-100);display:flex;gap:
 <script src="@@BASE@@assets/app.js"></script>
 <script>D0507.GAS_URL='@@GASURL@@';</script>
 <script src="@@BASE@@assets/formkit.js"></script>
+<script src="@@BASE@@assets/amend.js"></script>
 <script>
 "use strict";
 const REG=@@REG@@, DEFS=@@DEFS@@, A=D0507;
@@ -147,7 +148,8 @@ function paint(){
         ${A.esc(A.L({th:'ตรวจเนื้อหาในฉบับร่างก่อนอนุมัติ · ไม่ต้องแก้เลขกำกับหรือวันมีผลในฉบับร่าง ระบบเลื่อนให้ตอนปิดงานจากวันมีผลที่กรอกในใบนี้ · ไม่อนุมัติ ฉบับร่างถูกติดป้ายและเก็บไว้ ',
                       en:'Review the draft before approving. Do not change the control code or effective date in the draft — close-out sets them from the effective date entered here. Rejected drafts are labelled and kept. '}))}
         <a href="https://docs.google.com/document/d/${A.esc(REV.draftId)}/edit" target="_blank" rel="noopener">${
-          A.esc(A.L({th:'เปิดฉบับร่าง',en:'Open draft'}))} ↗</a></span></div>` : ''}`;
+          A.esc(A.L({th:'เปิดฉบับร่าง',en:'Open draft'}))} ↗</a></span></div>` : ''}${
+      SUB.data && SUB.data.amend==1 ? FormKit.amendSummary(DEF,SUB.data,A.lang,SUB.data.amendOfUrl||('@@BASE@@view/?id='+encodeURIComponent(SUB.data.amendOfId||''))) : ''}`;
 
   FK.render(document.getElementById('form'));
   /* เอกสารแนบ — กล่องด้านข้าง เลือกดูทีละไฟล์ ขยายเต็มจอได้ (จอแคบขึ้นไว้เหนือฟอร์ม) */

@@ -53,6 +53,7 @@
   <div class="maincol">
     <div class="phead" id="phead"></div>
     <div id="head"><p class="note">กำลังโหลด…</p></div>
+    <div id="amd"></div>
     <div id="status"></div>
     <div id="doc"></div>
   </div>
@@ -68,6 +69,7 @@
 <script src="@@BASE@@assets/app.js"></script>
 <script>D0507.GAS_URL='@@GASURL@@';</script>
 <script src="@@BASE@@assets/formkit.js"></script>
+<script src="@@BASE@@assets/amend.js"></script>
 <script>
 "use strict";
 /* ── ดูใบที่ส่งแล้ว / พิมพ์ ──────────────────────────────────
@@ -177,6 +179,27 @@ async function load(){
 
   document.getElementById('status').innerHTML=steps(S,DEF);
 
+  /* ฉบับแก้ไข — ใบนี้แก้จากใบไหน / ใบนี้มีฉบับแก้ไขอะไรบ้าง · ปุ่มออกฉบับแก้ไขสำหรับใบที่อนุมัติแล้ว */
+  const amdBox=document.getElementById('amd');
+  if(amdBox && DEF){
+    let h='';
+    if(S.data && S.data.amend==1) h+=FormKit.amendSummary(DEF,S.data,A.lang,S.data.amendOfUrl||('@@BASE@@view/?id='+encodeURIComponent(S.data.amendOfId||'')));
+    if(DEF.amend && A.isStaff()){
+      try{
+        const qs=await A.db.collection('submissions').where('data.amendOfId','==',S.id).get();
+        if(!qs.empty) h+=`<div class="fk-amd-link"><b>${esc(L({th:'ใบนี้มีฉบับแก้ไขแล้ว',en:'This record has amendments'}))}</b> — `+
+          qs.docs.map(d=>{ const x=d.data(); return `<a href="@@BASE@@view/?id=${encodeURIComponent(d.id)}">${esc(x.tracking||d.id)}</a> (${
+            esc(x.status==='complete'?L({th:'อนุมัติแล้ว',en:'approved'}):x.status==='rejected'?L({th:'ไม่อนุมัติ',en:'rejected'}):L({th:'รออนุมัติ',en:'pending'}))})`; }).join(' · ')+`</div>`;
+      }catch(e){ console.warn('[view] amendments',e); }
+      if(S.status==='complete' || S.closurePending){
+        const act=document.getElementById('act');
+        act.insertAdjacentHTML('beforeend',`<a class="big sec" style="min-height:40px;padding:0 16px" href="@@BASE@@fill/?c=${
+          encodeURIComponent(S.formCode)}&amend=${encodeURIComponent(S.id)}">✎ ${esc(L({th:'ออกฉบับแก้ไข',en:'Amend this record'}))}</a>`);
+      }
+    }
+    amdBox.innerHTML=h;
+  }
+
   if(!DEF){
     document.getElementById('doc').innerHTML=box('warn',esc(L({th:'ไม่พบนิยามของฟอร์มนี้ แสดงเนื้อหาไม่ได้',en:'Form definition not found'})));
     return;
@@ -201,7 +224,7 @@ async function load(){
 /* ขั้นตอนของใบ — ขั้นแรกคือผู้ส่ง ขั้นต่อไปตาม route ในนิยามฟอร์ม
    ประวัติจริง (ใครทำอะไรเมื่อไร) มาจาก chain ที่หน้าอนุมัติเขียนไว้ */
 function steps(S,DEF){
-  const route=(DEF&&DEF.route)||[];
+  const route=((DEF&&DEF.route)||[]).filter(r=>FormKit.evalCond(r.onlyIf,Object.assign({},S.data||{},S.computed||{})));
   const parties=(DEF&&DEF.parties)||[];
   const pn=k=>{ const p=parties.find(x=>x.k===k); return p?L(p.n):k; };
   const chain=S.chain||[];

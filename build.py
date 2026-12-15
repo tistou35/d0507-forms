@@ -282,7 +282,7 @@ def write_sw(ver, base):
     ชื่อแคชผูกกับ hash รวม เปลี่ยนโค้ดเมื่อไรแคชเก่าถูกลบทิ้งทั้งชุด
     """
     shell = ['fill/', 'cl/', 'pubs/', 'all/', '']
-    assets = ['app.css', 'app.js', 'formkit.js']
+    assets = ['app.css', 'app.js', 'formkit.js', 'amend.js']
     files = [base + p for p in shell] + \
             [base + 'assets/' + a + '?v=' + ver[a] for a in assets if a in ver]
     stamp = hashlib.sha1(('|'.join(files)).encode()).hexdigest()[:10]
