@@ -167,13 +167,40 @@ async function load(){
   };
 
   // มีงานค้างของใบนี้ที่ส่งถึงคนที่เปิดอยู่ไหม — ถ้ามี ให้ปุ่มไปหน้าอนุมัติ
+  // งานที่ยังอยู่ในกองรอ (ยังไม่มีใครรับ) และคนที่เปิดถือตำแหน่งของกองรอนั้น → ปุ่มรับงานแล้วไปลงนาม
+  // เดิมมีแต่กรณีแรก ลิงก์ "ดูใบ" ใน LINE จึงพาผู้อนุมัติมาหน้าที่ไม่มีทางลงนาม (DRF-20261217-1TYA)
   if(A.isStaff() && S.status==='pending'){
     try{
-      const ts=await A.db.collection('tasks').where('subId','==',S.id)
-        .where('assigneeUid','==',A.user.uid).where('state','==','open').get();
-      if(!ts.empty) document.getElementById('act').innerHTML=
-        `<a class="big pri" style="min-height:40px;padding:0 16px" href="@@BASE@@approve/?t=${encodeURIComponent(ts.docs[0].id)}">${
-          esc(L({th:'ไปหน้าอนุมัติ / ลงนาม',en:'Go to approve / sign'}))} →</a>`;
+      const ts=(await A.db.collection('tasks').where('subId','==',S.id).get()).docs.map(d=>Object.assign({id:d.id},d.data()));
+      const mine=ts.find(t=>t.state==='open'&&t.assigneeUid===A.user.uid);
+      const act=document.getElementById('act');
+      const btn=(label,attr)=>`<a class="big pri" style="min-height:40px;padding:0 16px" ${attr}>${esc(label)} →</a>`;
+      if(mine){
+        act.innerHTML=btn(L({th:'ไปหน้าอนุมัติ / ลงนาม',en:'Go to approve / sign'}),
+          `href="@@BASE@@approve/?t=${encodeURIComponent(mine.id)}"`);
+      }else{
+        const pool=ts.filter(t=>t.state==='pool'&&t.pool);
+        if(pool.length){
+          let recv=[];
+          try{ const d=await A.db.collection('publicDirectory').doc('instructors').get();
+               const me=((d.exists&&d.data().list)||[]).find(x=>x.id===A.user.uid); recv=(me&&me.recv)||[]; }catch(e){}
+          const t=pool.find(x=>A.poolHas(recv,x.pool));
+          if(t){
+            act.innerHTML=btn(L({th:'รับงานและลงนาม (กองรอ '+t.pool+')',en:'Claim and sign ('+t.pool+' pool)'}),
+              `href="#" id="claimSign"`);
+            document.getElementById('claimSign').addEventListener('click',async ev=>{
+              ev.preventDefault(); const b=ev.currentTarget;
+              if(b.dataset.busy) return; b.dataset.busy='1'; b.textContent=A.t('working');
+              try{
+                await A.db.collection('tasks').doc(t.id).update({
+                  assigneeUid:A.user.uid, assigneeName:A.myName(),
+                  state:'open', claimedAt:firebase.firestore.FieldValue.serverTimestamp() });
+                location.href='@@BASE@@approve/?t='+encodeURIComponent(t.id);
+              }catch(e){ delete b.dataset.busy; b.textContent=(e.code||e.message); }
+            });
+          }
+        }
+      }
     }catch(e){}
   }
 
