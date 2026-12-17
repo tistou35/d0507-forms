@@ -36,6 +36,17 @@
 .fchips .n{font-family:var(--font-mono);font-size:11.5px;margin-left:4px;opacity:.75}
 .kind{font-family:var(--font-mono);font-size:11px;padding:1px 8px;border-radius:4px;background:var(--g-100,#f1f5f9);color:var(--g-600,#475569)}
 .where{color:var(--amber-600);font-weight:600}
+/* รายการค้นหาเอกสาร — หัววันที่ · เวลา · เรื่องของใบ */
+.dgrp{font-size:12.5px;font-weight:600;color:var(--g-600,#475569);margin:16px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--border-soft,#e2e8f0)}
+.dgrp:first-child{margin-top:4px}
+.dgrp .n{font-family:var(--font-mono);font-weight:400;color:var(--g-500);margin-left:6px}
+.qrow.fr{grid-template-columns:52px 1fr auto}
+.qrow.fr .tm{font-family:var(--font-mono);font-size:12.5px;color:var(--g-500);align-self:start;padding-top:2px}
+.qrow .subj{font-weight:600;color:var(--fg-1,#0f172a)}
+.qrow .fn{font-size:12.5px;color:var(--g-500);font-weight:400}
+.qrow .rl{display:inline-flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.qrow .rl span{font-size:11px;padding:1px 6px;border-radius:4px;background:var(--sky-100);color:var(--sky-600)}
+@media(max-width:640px){ .qrow.fr{grid-template-columns:44px 1fr} .qrow.fr .b{grid-column:2} }
 </style>
 </head><body>
 @@TOPBAR@@
@@ -72,6 +83,26 @@ const $=id=>document.getElementById(id);
 const nameOf=code=>{ const f=REG.forms.find(x=>x.abbr===code); return f?A.nm(f):code; };
 const when=v=>{ try{ const d=v&&v.toDate?v.toDate():(v?new Date(v):null);
   return d?d.toLocaleDateString(A.lang==='en'?'en-GB':'th-TH',{day:'2-digit',month:'short',year:'numeric'}):''; }catch(e){ return ''; } };
+const hhmm=t=>{ try{ return t?new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):''; }catch(e){ return ''; } };
+const dayKey=t=>{ const d=new Date(t); return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate(); };
+const dayLabel=t=>{ if(!t) return L({th:'ไม่ทราบวันที่',en:'No date'});
+  const d=new Date(t), now=new Date(), y=new Date(now.getTime()-864e5);
+  const full=d.toLocaleDateString(A.lang==='en'?'en-GB':'th-TH',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+  return dayKey(t)===dayKey(now) ? L({th:'วันนี้',en:'Today'})+' · '+full : dayKey(t)===dayKey(y) ? L({th:'เมื่อวาน',en:'Yesterday'})+' · '+full : full; };
+/* เรื่องของใบ — ดึงจากคำตอบในใบ ใบชนิดเดียวกันจึงแยกกันออก (เดิมทุกใบ DRF ขึ้นแค่ "แบบขอแก้ไขเอกสารควบคุม")
+   VSR ไม่ใช้ชื่อผู้รายงาน เพราะรายงานได้โดยไม่เปิดเผยตัว */
+const SUBJ={APF:['appName','decNature'],ARF:['course','subject','topic'],ASF:['stuName','acReg','soloType'],BCK:['stuName','flightRef'],
+  DAF:['subName','incDate'],DRC:['rcvName','copyNo'],DRF:['docCode','sectionAff'],EFC:['stuName','course','result'],
+  EFM:['stuName','course'],FRAE:[['picFirst','picLast'],'aircraftReg','flightType','decision'],FTR:['acReg','reason'],HIF:['title','location'],
+  MOC:['mocRef','afterState'],MRF:['empName','period'],'PCR-FI':['insName','result'],'PCR-TKI':['insName','result'],PWR:['paxName'],
+  SDF:['name','lastFlightDate'],STR:['insName','strType'],VSR:['evPlace','evAircraft','descr']};
+const sval=v=>{ if(v==null) return ''; if(Array.isArray(v)) return v.filter(x=>typeof x!=='object').join(', ');
+  if(typeof v==='object') return v.th||v.en||''; return String(v).replace(/\s+/g,' ').trim(); };
+const cut=(t,n)=>t.length>n?t.slice(0,n-1)+'…':t;
+const subjOf=x=>{ const d=x.data||{}, keys=SUBJ[x.formCode]||[];
+  const parts=keys.map(k=>Array.isArray(k)?k.map(j=>sval(d[j])).filter(Boolean).join(' '):sval(d[k])).filter(Boolean).map(t=>cut(t,70));
+  let t=parts.join(' · '); if(d.amend==1) t=L({th:'ฉบับแก้ไขของ ',en:'Amendment of '})+(d.amendOf||'')+(t?' · '+t:'');
+  return cut(t,160); };
 const ms=v=>{ try{ return v&&v.toMillis?v.toMillis():(v?new Date(v).getTime():0); }catch(e){ return 0; } };
 const viewUrl=id=>'@@BASE@@view/?id='+encodeURIComponent(id);
 const btnView=id=>id?`<a class="fb" href="${viewUrl(id)}">${esc(L({th:'ดู',en:'View'}))}</a>
@@ -98,7 +129,7 @@ function load(){
 let FIND=[], FST='all', FSHOW=40;
 async function loadFind(){
   const me=A.user.uid, staff=A.isStaff(), admin=A.isAdmin(), db=A.db;
-  $('find').innerHTML=head(L({th:'ค้นหาเอกสาร',en:'Find a document'}),'All my forms & memos','…')+`<div class="empty">${esc(A.t('working'))}</div>`;
+  $('find').innerHTML=head(L({th:'ค้นหาเอกสาร',en:'Find a document'}),'All my forms & memos','…')+`<div class="empty">${esc(L({th:'กำลังโหลดเอกสาร… อาจใช้เวลาสักครู่',en:'Loading documents… this may take a moment'}))}</div>`;
   const subs={}, role={}, addRole=(id,r)=>{ (role[id]=role[id]||new Set()).add(r); };
   const put=(d,r)=>{ subs[d.id]=Object.assign({id:d.id},d.data()); if(r) addRole(d.id,r); };
   let T=[], myPoolSubs=[];
@@ -133,7 +164,7 @@ async function loadFind(){
   }
   const showTest=!!(A.profile&&A.profile.test);   // บัญชีทดสอบเห็นข้อมูลทดสอบ คนจริงไม่เห็น
   const rows=Object.values(subs).filter(x=>!x.test||showTest).map(x=>{ const st=A.subStatus(x);
-    return { kind:'sub', id:x.id, code:x.formCode||'', title:x.title||nameOf(x.formCode), no:x.tracking||'', k:st.k, cls:st.cls, label:L(st.label),
+    return { kind:'sub', id:x.id, code:x.formCode||'', title:x.title||nameOf(x.formCode), subj:subjOf(x), no:x.tracking||'', k:st.k, cls:st.cls, label:L(st.label),
       where: x.status==='pending' ? (at[x.id] ? 'ค้างที่ '+at[x.id] : (x.assignTo?'รอ '+x.assignTo:'ยังไม่มีผู้รับ')) : (x.closedBy?'โดย '+x.closedBy:''),
       who:x.submitterName||'', role:[...(role[x.id]||[])].join(' · '), t:ms(x.submittedAt), sub:x }; });
   // บันทึกข้อความ
@@ -151,7 +182,7 @@ async function loadFind(){
       if((m.directorUids||[]).includes(me)) r.push('กรรมการ'); (m.usigners||[]).forEach((u,i)=>{ if(u.uid===me) r.push('ผู้ลงนามลำดับที่ '+(i+1)); });
       const waitOn = m.status==='submitted' ? (S.proposer&&S.proposer.name) : m.status==='proposed' ? (m.board?'กรรมการ':(S.endorser&&S.endorser.name))
         : m.status==='signed' ? (m.createdByName||'ผู้จัดทำ')+' (ออกเลข)' : m.status==='routing' ? ((m.usigners||[])[m.cur||0]||{}).name : '';
-      rows.push({ kind:'memo', id:m.id, code:'MEMO-'+(m.type||''), title:m.subject||'', no:m.number||m.docNumber||'(ยังไม่ออกเลข)', k:st[0], cls:st[0], label:st[1],
+      rows.push({ kind:'memo', id:m.id, code:'MEMO-'+(m.type||''), title:L({th:'บันทึกข้อความ ',en:'Memo '})+(m.type||''), subj:m.subject||'', no:m.number||m.docNumber||'(ยังไม่ออกเลข)', k:st[0], cls:st[0], label:st[1],
         where: st[0]==='wait'&&waitOn ? 'ค้างที่ '+waitOn : '', who:m.createdByName||'', role:r.join(' · '), t:ms(m.issuedAt||m.completedAt||m.createdAt), pdf:m.pdf&&m.pdf.url }); });
   }
   FIND=rows.sort((a,b)=>b.t-a.t); FSHOW=40;
@@ -173,15 +204,23 @@ async function loadFind(){
 function paintFind(){
   const q=($('fq').value||'').trim().toLowerCase(), c=$('fc').value;
   const R=FIND.filter(r=>(FST==='all'||r.k===FST) && (!c||r.code===c)
-    && (!q || [r.code,r.title,r.no,r.who,r.where,r.role,r.label,nameOf(r.code)].join(' ').toLowerCase().includes(q)));
-  $('flist').innerHTML = (R.length ? R.slice(0,FSHOW).map(r=>{
+    && (!q || [r.code,r.title,r.subj,r.no,r.who,r.where,r.role,r.label,nameOf(r.code)].join(' ').toLowerCase().includes(q)));
+  // จัดกลุ่มตามวัน — หัววันที่ (วันนี้ / เมื่อวาน / วันที่) แล้วแต่ละแถวขึ้นเวลาไว้ซ้าย
+  const shown=R.slice(0,FSHOW), dayN={}; R.forEach(r=>{ const k=r.t?dayKey(r.t):'-'; dayN[k]=(dayN[k]||0)+1; });
+  let lastDay=null;
+  $('flist').innerHTML = (R.length ? shown.map(r=>{
+      const dk=r.t?dayKey(r.t):'-', hdr = dk!==lastDay ? `<div class="dgrp">${esc(dayLabel(r.t))}<span class="n">${dayN[dk]} ${esc(L({th:'รายการ',en:'items'}))}</span></div>` : '';
+      lastDay=dk;
       const btn = r.kind==='memo'
         ? `<a class="fb go" href="@@BASE@@memo/?id=${encodeURIComponent(r.id)}">${esc(L({th:'เปิด',en:'Open'}))} →</a>${r.pdf?`<a class="fb" href="${esc(r.pdf)}" target="_blank" rel="noopener">PDF ↗</a>`:''}`
         : btnView(r.id);
-      return `<div class="qrow${r.role.includes('รอฉัน')?' hot':''}"><div>
-        <div class="t"><span class="kind">${esc(r.code)}</span>${esc(r.title)} <span class="st ${r.cls}">${esc(r.label)}</span></div>
-        <div class="m"><span class="mono">${esc(r.no)}</span>${r.t?' · '+esc(when(r.t)):''}${r.who?' · '+esc(r.who):''}
-          ${r.where?` · <span class="${r.k==='wait'?'where':''}">${esc(r.where)}</span>`:''}${r.role?'<br>'+esc(r.role):''}</div></div>
+      const head1 = r.subj ? `<span class="subj">${esc(r.subj)}</span>` : `<span class="subj">${esc(r.title)}</span>`;
+      const fname = r.subj ? `<span class="fn">${esc(r.title)}</span> · ` : '';
+      const roles = r.role ? `<div class="rl">${r.role.split(' · ').map(x=>`<span>${esc(x)}</span>`).join('')}</div>` : '';
+      return hdr+`<div class="qrow fr${r.role.includes('รอฉัน')?' hot':''}"><div class="tm">${esc(hhmm(r.t))}</div><div>
+        <div class="t"><span class="kind">${esc(r.code)}</span>${head1} <span class="st ${r.cls}">${esc(r.label)}</span></div>
+        <div class="m">${fname}<span class="mono">${esc(r.no)}</span>${r.who?' · '+esc(L({th:'จาก ',en:'from '}))+esc(r.who):''}
+          ${r.where?` · <span class="${r.k==='wait'?'where':''}">${esc(r.where)}</span>`:''}</div>${roles}</div>
         <div class="b">${btn}</div></div>`; }).join('')
     : `<div class="empty">${esc(L({th:'ไม่พบเอกสารที่ตรงกับคำค้น',en:'No documents match'}))}</div>`)
     + (R.length>FSHOW?`<div class="acts2" style="margin-top:10px"><button class="fb" id="fmore">${esc(L({th:'แสดงเพิ่ม',en:'Show more'}))} (${R.length-FSHOW})</button></div>`:'');
