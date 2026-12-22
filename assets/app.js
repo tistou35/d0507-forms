@@ -122,6 +122,48 @@
   A.initAuth = function (cfg, onChange) {
     if (!g.firebase) return;
     if (!firebase.apps.length) firebase.initializeApp(cfg);
+    /* Safari บางเครื่อง (22 DEC 2026 — บัญชี ACM เข้าใน Chrome ได้ Safari ไม่ได้): IndexedDB ไม่ตอบ
+       Firebase Auth รุ่น compat ตรวจที่เก็บทุกแบบพร้อมกันด้วย Promise.all รวม IndexedDB เสมอ ถ้าตัวนั้นค้าง
+       การเข้าสู่ระบบค้างทั้งหมด — เซิร์ฟเวอร์รับรหัสแล้วแต่หน้าไม่เคยได้คำตอบ ปุ่มจางค้าง
+       (ทำซ้ำได้: ล็อก firebaseLocalStorageDb ด้วยการอัปเกรดที่ไม่จบ แล้ว signIn ค้างไม่จบ)
+       เมื่อพบว่าค้าง จำไว้ 30 วันว่าเบราว์เซอร์นี้เก็บการเข้าสู่ระบบใน localStorage แทน
+       ต้องตั้งก่อนอะไรก็ตามเรียก firebase.auth() / firestore() — ไม่งั้น Auth เริ่มด้วยค่าเดิมไปแล้ว */
+    const AUTHLS = 'd0507-authls-until';
+    A.authLocal = false;
+    try {
+      if (Number(localStorage.getItem(AUTHLS) || 0) > Date.now()) {
+        const prov = firebase.app()._delegate.container.getProvider('auth');
+        if (!prov.isInitialized()) {
+          class LSPersist {
+            constructor() { this.type = 'LOCAL'; }
+            async _isAvailable() { try { localStorage.setItem('__d0507ls', '1'); localStorage.removeItem('__d0507ls'); return true; } catch (e) { return false; } }
+            async _set(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+            async _get(k) { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; }
+            async _remove(k) { localStorage.removeItem(k); }
+            _addListener() {} _removeListener() {}
+          }
+          LSPersist.type = 'LOCAL';
+          prov.initialize({ options: { persistence: [LSPersist] } });
+          A.authLocal = true;
+          console.info('[auth] เบราว์เซอร์นี้เก็บการเข้าสู่ระบบใน localStorage (IndexedDB เคยค้าง)');
+        }
+      }
+    } catch (e) { console.warn('[auth] ตั้งที่เก็บการเข้าสู่ระบบสำรองไม่ได้', e); }
+    /* เรียกเมื่อพบว่า Auth ค้าง — จำไว้ ปิดที่เก็บของ Firestore ด้วย (IndexedDB ตัวเดียวกัน) แล้วโหลดใหม่หนึ่งครั้ง */
+    A.authHung = function () {
+      if (A.authLocal) return false;                  // ใช้ localStorage อยู่แล้ว — ค้างด้วยเหตุอื่น
+      try {
+        const until = String(Date.now() + 30 * 86400e3);
+        localStorage.setItem(AUTHLS, until); localStorage.setItem('d0507-nopersist-until', until);
+        if (sessionStorage.getItem('d0507-authls-reloaded')) return false;
+        sessionStorage.setItem('d0507-authls-reloaded', '1');
+      } catch (e) { return false; }
+      console.warn('[auth] การเข้าสู่ระบบค้าง (IndexedDB ไม่ตอบ) — เปลี่ยนไปใช้ localStorage แล้วโหลดใหม่');
+      location.reload(); return true;
+    };
+    /* Auth ไม่เคยแจ้งสถานะเลยภายใน 10 วินาที = ค้างตั้งแต่เริ่ม (ไม่ว่าจะเข้าสู่ระบบอยู่หรือไม่ ปกติแจ้งในไม่กี่ร้อยมิลลิวินาที) */
+    A._authFired = false;
+    setTimeout(() => { if (!A._authFired) A.authHung(); }, 10000);
     A.db = firebase.firestore();
     /* เขียนตอนไม่มีเน็ตได้ แล้ว Firestore ส่งเองเมื่อสัญญาณกลับมา
        นักบินกรอกใบทดสอบการบินบนเครื่อง กดส่งตอนยังไม่มีสัญญาณ ใบต้องไม่หาย
@@ -176,6 +218,7 @@
                               e => { if (done) return; done = true; clearTimeout(tm); console.warn('[auth] ' + name, e); res(undefined); });
     });
     firebase.auth().onAuthStateChanged(async u => {
+      A._authFired = true;
       A.user = (u && !u.isAnonymous) ? u : null;
       A.roles = [];
       A.profile = null;

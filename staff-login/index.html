@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="th"><head>
-<meta name="d0507-build" content="af0258b43690"><meta charset="UTF-8">
+<meta name="d0507-build" content="07182e060fb5"><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>เข้าสู่ระบบเจ้าหน้าที่ — D-0507</title>
 <meta name="robots" content="noindex">
@@ -60,7 +60,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="../assets/app.js?v=67c0f385"></script>
+<script src="../assets/app.js?v=55539ecc"></script>
 <script>D0507.GAS_URL='https://script.google.com/macros/s/AKfycby7rFFVxd92wPImX4m8pv8nHqTrK3Iq0O32A34844DAg1rP8N3RfgKEyGvAUkQu-NXd/exec';</script>
 <script>
 /* พากลับหน้าที่ส่งมา ไม่ใช่เด้งหน้าหลักเสมอ
@@ -83,12 +83,27 @@ const say = (msg, ok) => { const e = $('err'); e.hidden = !msg; e.textContent = 
 const busy = on => ['g','in','up'].forEach(k => { $(k).disabled = on; });
 
 $('g').innerHTML = A.googleMark(18) + '<span>เข้าสู่ระบบด้วย Google</span>';
+/* เข้าสู่ระบบค้างไม่จบ (Safari ที่ IndexedDB ไม่ตอบ — เซิร์ฟเวอร์รับรหัสแล้วแต่หน้าไม่ได้คำตอบ)
+   เกิน 15 วินาที: ถ้ามีผู้ใช้แล้วไปหน้าถัดไป ไม่งั้นเปลี่ยนที่เก็บการเข้าสู่ระบบแล้วโหลดใหม่ ให้ใส่รหัสอีกครั้ง
+   อีเมลจำไว้ในแท็บนี้ให้ (ไม่เก็บรหัสผ่าน) */
+const guard = p => new Promise((res, rej) => {
+  const tm = setTimeout(() => {
+    if (firebase.auth().currentUser) { location.href = safeNext(); return; }
+    try { sessionStorage.setItem('d0507-login-em', $('em').value.trim()); } catch (e) {}
+    if (A.authHung && A.authHung()) {
+      say('เบราว์เซอร์นี้ตอบช้าที่ที่เก็บข้อมูลในเครื่อง — กำลังโหลดหน้าใหม่ กรุณาใส่รหัสผ่านอีกครั้ง', true); return; }
+    say('เข้าสู่ระบบไม่สำเร็จ — เบราว์เซอร์นี้ไม่ตอบ ลองปิด Safari ทั้งหมด (Cmd+Q) แล้วเปิดใหม่ หรือใช้ Chrome'); busy(false);
+  }, 15000);
+  p.then(v => { clearTimeout(tm); res(v); }, e => { clearTimeout(tm); rej(e); });
+});
+try { const em = sessionStorage.getItem('d0507-login-em'); if (em) { $('em').value = em; sessionStorage.removeItem('d0507-login-em'); $('pw').focus(); } } catch (e) {}
+
 $('g').onclick = async () => { say(''); busy(true);
-  try { await A.login(); } catch (e) { say(A.authError(e)); busy(false); } };
+  try { await guard(A.login()); } catch (e) { say(A.authError(e)); busy(false); } };
 
 $('in').onclick = async () => {
   say(''); busy(true);
-  try { await A.loginEmail($('em').value.trim(), $('pw').value); }
+  try { await guard(A.loginEmail($('em').value.trim(), $('pw').value)); }
   catch (e) { say(A.authError(e)); busy(false); return; }
   /* เข้าสู่ระบบสำเร็จแล้ว — ปกติ initAuth พาไปหน้าถัดไปเอง ถ้าเกิน 8 วินาทียังอยู่หน้านี้
      (เน็ตช้า หรือมีอะไรล้มระหว่างโหลดโปรไฟล์) พาไปเองและบอกผู้ใช้ ไม่ปล่อยให้หน้าค้าง */
